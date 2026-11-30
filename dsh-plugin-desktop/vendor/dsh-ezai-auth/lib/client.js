@@ -1093,16 +1093,12 @@ function maskPhone(phone) {
   return clean;
 }
 function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
-  const [captcha, setCaptcha] = (0, import_react2.useState)(void 0);
-  const [captchaLoading, setCaptchaLoading] = (0, import_react2.useState)(false);
-  const [form, setForm] = (0, import_react2.useState)({ username: "", password: "", captcha: "" });
+  const [form, setForm] = (0, import_react2.useState)({ username: "", password: "" });
   const [account, setAccount] = (0, import_react2.useState)(void 0);
   const [checkingSession, setCheckingSession] = (0, import_react2.useState)(true);
   const [loading, setLoading] = (0, import_react2.useState)(false);
   const [error, setError] = (0, import_react2.useState)(void 0);
-  const [captchaError, setCaptchaError] = (0, import_react2.useState)(void 0);
   const [rememberPassword, setRememberPassword] = (0, import_react2.useState)(true);
-  const captchaInputRef = (0, import_react2.useRef)(null);
   const fetchAccount = (0, import_react2.useCallback)(async () => {
     try {
       const response = await fetch("/api/ezai-auth/account", { headers: { accept: "application/json" } });
@@ -1121,26 +1117,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
       setAccount(void 0);
     }
   }, []);
-  const fetchCaptcha = (0, import_react2.useCallback)(async () => {
-    setCaptchaLoading(true);
-    try {
-      const response = await fetch("/api/ezai-auth/captcha", { headers: { accept: "application/json" } });
-      if (!response.ok) {
-        const text = await response.text();
-        const backend = parseBackendError(text);
-        throw new Error(backend ?? `captcha request failed (${response.status})`);
-      }
-      const payload = await response.json();
-      setCaptcha(payload);
-      setCaptchaError(void 0);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setError(message || t("networkError"));
-      setCaptcha(void 0);
-    } finally {
-      setCaptchaLoading(false);
-    }
-  }, [t]);
   (0, import_react2.useEffect)(() => {
     let active = true;
     async function init() {
@@ -1156,7 +1132,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
                 window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: false } }));
               }
               showDepartmentNoticeModal(payload.message, void 0, payload.title);
-              void fetchCaptcha();
             }
             return;
           }
@@ -1167,7 +1142,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
             if (typeof window !== "undefined") {
               window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: false } }));
             }
-            void fetchCaptcha();
           }
           return;
         }
@@ -1186,7 +1160,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
             if (typeof window !== "undefined") {
               window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: false } }));
             }
-            void fetchCaptcha();
           }
         }
       } catch {
@@ -1195,7 +1168,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
           if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: false } }));
           }
-          void fetchCaptcha();
         }
       } finally {
         if (active) {
@@ -1203,9 +1175,8 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
           if (!isLoggedIn) {
             const saved = await loadSavedCredentials();
             if (active && saved) {
-              setForm((prev) => ({ ...prev, username: saved.username, password: saved.password }));
+              setForm({ username: saved.username, password: saved.password });
               setRememberPassword(true);
-              setTimeout(() => captchaInputRef.current?.focus(), 150);
             }
           }
         }
@@ -1215,29 +1186,24 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
     return () => {
       active = false;
     };
-  }, [fetchCaptcha]);
+  }, []);
   const handleLogin = async (event) => {
     event.preventDefault();
-    if (captcha === void 0) return;
     setLoading(true);
     setError(void 0);
-    setCaptchaError(void 0);
     try {
       const response = await fetch("/api/ezai-auth/login", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
           username: form.username,
-          password: form.password,
-          captcha: form.captcha,
-          cookies: captcha.cookies
+          password: form.password
         })
       });
       const payload = await response.json();
       if (response.status === 403 || payload.departmentDisallowed) {
         showDepartmentNoticeModal(payload.message, void 0, payload.title);
-        setForm((previous) => ({ ...previous, password: "", captcha: "" }));
-        void fetchCaptcha();
+        setForm((previous) => ({ ...previous, password: "" }));
         return;
       }
       if (!response.ok || payload.status_code !== 200 || payload.user === void 0) {
@@ -1267,9 +1233,7 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
       }
       await fetchAccount();
       if (!rememberPassword) {
-        setForm({ username: "", password: "", captcha: "" });
-      } else {
-        setForm((previous) => ({ ...previous, captcha: "" }));
+        setForm({ username: "", password: "" });
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: true, user: payload.user } }));
@@ -1277,13 +1241,7 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
       onLogin?.(payload.user);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (/验证码/.test(message)) {
-        setCaptchaError(message);
-      } else {
-        setError(t("loginFailed").replace("{{message}}", message));
-      }
-      setForm((previous) => ({ ...previous, captcha: "" }));
-      void fetchCaptcha();
+      setError(t("loginFailed").replace("{{message}}", message));
     } finally {
       setLoading(false);
     }
@@ -1292,16 +1250,15 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
     try {
       await fetch("/api/ezai-auth/logout", { method: "POST" });
       setAccount(void 0);
-      void fetchCaptcha();
       const saved = await loadSavedCredentials();
       if (saved) {
-        setForm({ username: saved.username, password: saved.password, captcha: "" });
+        setForm({ username: saved.username, password: saved.password });
         setRememberPassword(true);
-        setTimeout(() => captchaInputRef.current?.focus(), 150);
       } else {
-        setForm({ username: "", password: "", captcha: "" });
+        setForm({ username: "", password: "" });
       }
       if (typeof window !== "undefined") {
+        ;
         window.__EZAI_LOGGED_IN__ = false;
         window.dispatchEvent(new CustomEvent("ezai-auth:state-change", { detail: { loggedIn: false } }));
       }
@@ -1312,7 +1269,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
   };
   const updateField = (field) => (event) => {
     if (error !== void 0) setError(void 0);
-    if (captchaError !== void 0) setCaptchaError(void 0);
     setForm((previous) => ({ ...previous, [field]: event.target.value }));
   };
   const [copiedKey, setCopiedKey] = (0, import_react2.useState)(void 0);
@@ -1503,56 +1459,6 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
         )
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "dshEzaiAuthField", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dshEzaiAuthLabel", children: t("captcha") }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dshEzaiAuthCaptchaRow", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dshEzaiAuthInputWrap dshEzaiAuthCaptchaWrap", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dshEzaiAuthInputIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }) }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-            "input",
-            {
-              ref: captchaInputRef,
-              className: "dshEzaiAuthInput",
-              type: "text",
-              value: form.captcha,
-              onChange: updateField("captcha"),
-              placeholder: t("captchaPlaceholder"),
-              disabled: loading,
-              required: true
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-          "div",
-          {
-            className: "dshEzaiAuthCaptchaBox",
-            onClick: fetchCaptcha,
-            title: t("refreshHint"),
-            role: "button",
-            tabIndex: 0,
-            children: captchaLoading ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "dshEzaiAuthCaptchaLoading", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dshEzaiAuthSpinner", style: { width: "12px", height: "12px", borderColor: "rgba(38,92,90,0.25)", borderTopColor: "#98C455" } }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("refreshCaptcha") })
-            ] }) : captcha !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-              "img",
-              {
-                className: "dshEzaiAuthCaptchaImg",
-                src: captcha.imageBase64,
-                alt: t("captcha")
-              }
-            ) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dshEzaiAuthCaptchaLoading", children: t("refreshCaptcha") })
-          }
-        )
-      ] }),
-      captchaError !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dshEzaiAuthCaptchaError", role: "alert", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { flexShrink: 0 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("circle", { cx: "12", cy: "12", r: "10" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("line", { x1: "12", y1: "8", x2: "12", y2: "12" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("line", { x1: "12", y1: "16", x2: "12.01", y2: "16" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: captchaError })
-      ] })
-    ] }),
     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "dshEzaiAuthRememberRow", children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "input",
@@ -1579,7 +1485,7 @@ function EzaiAccountTab({ t, onLogin, hideHeader = false }) {
       {
         type: "submit",
         className: "dshEzaiAuthSubmit",
-        disabled: loading || captcha === void 0,
+        disabled: loading,
         children: [
           loading && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dshEzaiAuthSpinner" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: loading ? t("loggingIn") : t("login") })
@@ -1935,7 +1841,8 @@ function EzaiSidebarWidget(props) {
         "data-ezai-sidebar-widget": "true",
         onClick: handleCardClick,
         title: `${fullUserTitle}
-${isZh ? "\u5DF2\u6D88\u8017" : "Used"}: ${formatNumber2(used)} Tokens`,
+${isZh ? "\u5DF2\u6D88\u8017" : "Used"}: ${formatNumber2(used)}
+${isZh ? "\u603B\u989D\u5EA6" : "Quota"}: ${formatNumber2(quota)} Tokens`,
         children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dshEzaiSidebarRailAvatar", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("circle", { cx: "12", cy: "7", r: "4" })
@@ -1981,12 +1888,19 @@ ${isZh ? "\u5DF2\u6D88\u8017" : "Used"}: ${formatNumber2(used)} Tokens`,
             }
           }
         ) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dshEzaiSidebarUsageRow", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "dshEzaiSidebarUsageUsed", children: [
-          isZh ? "\u5DF2\u6D88\u8017" : "Used",
-          ": ",
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatNumber2(used) }),
-          " Tokens"
-        ] }) })
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dshEzaiSidebarUsageRow", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "dshEzaiSidebarUsageUsed", children: [
+            isZh ? "\u5DF2\u6D88\u8017" : "Used",
+            ": ",
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatNumber2(used) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "dshEzaiSidebarUsageQuota", children: [
+            isZh ? "\u603B\u989D\u5EA6" : "Quota",
+            ": ",
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatNumber2(quota) }),
+            " Tokens"
+          ] })
+        ] })
       ]
     }
   );

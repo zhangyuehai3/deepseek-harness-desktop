@@ -165,7 +165,7 @@ export function EzaiSidebarWidget(props: EzaiSidebarWidgetProps) {
         className="dshEzaiSidebarRailItem"
         data-ezai-sidebar-widget="true"
         onClick={handleCardClick}
-        title={`${fullUserTitle}\n${isZh ? '已消耗' : 'Used'}: ${formatNumber(used)} Tokens`}
+        title={`${fullUserTitle}\n${isZh ? '已消耗' : 'Used'}: ${formatNumber(used)}\n${isZh ? '总额度' : 'Quota'}: ${formatNumber(quota)} Tokens`}
       >
         <div className="dshEzaiSidebarRailAvatar">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -232,10 +232,13 @@ export function EzaiSidebarWidget(props: EzaiSidebarWidgetProps) {
         />
       </div>
 
-      {/* 3. Token Usage Row (Displaying only used tokens without total quota) */}
+      {/* 3. Token Usage Row */}
       <div className="dshEzaiSidebarUsageRow">
         <span className="dshEzaiSidebarUsageUsed">
-          {isZh ? '已消耗' : 'Used'}: <strong>{formatNumber(used)}</strong> Tokens
+          {isZh ? '已消耗' : 'Used'}: <strong>{formatNumber(used)}</strong>
+        </span>
+        <span className="dshEzaiSidebarUsageQuota">
+          {isZh ? '总额度' : 'Quota'}: <strong>{formatNumber(quota)}</strong> Tokens
         </span>
       </div>
     </div>

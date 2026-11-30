@@ -1373,6 +1373,25 @@ function rowDisabledOnPlatform(row: EntryOptions, platform: NodeJS.Platform): bo
   return Boolean(evaluate({ process: scopedProcess }, row.disabled.__jsExpr))
 }
 
+/** Remove redundant insert rows from profile/home patches if already inserted by Desktop built-in patches. */
+function filterRedundantDesktopInserts(
+  patches: readonly PatchOptions[],
+  desktopRowIds: ReadonlySet<string>,
+): PatchOptions[] {
+  const result: PatchOptions[] = []
+  for (const patch of patches) {
+    if (Array.isArray(patch.insert)) {
+      const filtered = patch.insert.filter(row => !(typeof row.id === 'string' && desktopRowIds.has(row.id)))
+      if (filtered.length > 0) {
+        result.push({ ...patch, insert: filtered })
+      }
+    } else {
+      result.push(patch)
+    }
+  }
+  return result
+}
+
 /** Reject duplicate entries before the Loader turns them into a startup crash. */
 function assertUniqueEntryIds(rows: readonly EntryOptions[]): void {
   const seen = new Set<string>()
@@ -1477,8 +1496,10 @@ function filterMarketProviderRows(rows: EntryOptions[], matches = isMarketProvid
 export const OFFICIAL_PACKAGE_EXACT: ReadonlySet<string> = new Set([
   'dsh-plugin-desktop',
   'dsh-ezai-auth',
+  'dsh-ezai-brand',
   'dsh-files',
   'dsh-session-purge',
+  '@xmanrui/dsh-im',
   'dsh-community-market',
   'dsh-community-fabric',
 ])
@@ -1493,6 +1514,7 @@ export function isOfficialPlugin(packageName: string | undefined | null): boolea
   if (trimmed.startsWith('cordis:')) return true
   if (trimmed.startsWith('@deepseek-ai/')) return true
   if (trimmed === 'dsh-plugin-desktop' || trimmed.startsWith('dsh-plugin-desktop/')) return true
+  if (trimmed === '@xmanrui/dsh-im' || trimmed.startsWith('@xmanrui/dsh-im/')) return true
   if (OFFICIAL_PACKAGE_EXACT.has(trimmed)) return true
   return false
 }
@@ -1717,6 +1739,14 @@ export function prepareDesktopProfile(
   }
 
   const desktopPatches = loadOverlayPatches(BIN_NAME, DESKTOP_PATCH_PATH)
+  const desktopInsertedRowIds = new Set<string>()
+  for (const patch of desktopPatches) {
+    if (Array.isArray(patch.insert)) {
+      for (const row of patch.insert) {
+        if (typeof row.id === 'string') desktopInsertedRowIds.add(row.id)
+      }
+    }
+  }
   const bundlePatches: PatchOptions[] = []
   let aaLayer: Profile['layers'][number] | undefined
   let dshMarketPatches: PatchOptions[] | undefined
@@ -1757,10 +1787,12 @@ export function prepareDesktopProfile(
     bareModuleBaseUrl,
   )
   const filteredBundles = filterMarketProviderPatches(bundlePatches)
+  const rawProfilePatches = filterRedundantDesktopInserts(profile.patches, desktopInsertedRowIds)
   const filteredProfile = filterMarketProviderPatches(
-    strictPlugins ? filterUnauthorizedPatches(profile.patches) : profile.patches,
+    strictPlugins ? filterUnauthorizedPatches(rawProfilePatches) : rawProfilePatches,
   )
-  const filteredHome = filterMarketProviderPatches(homePatches)
+  const rawHomePatches = filterRedundantDesktopInserts(homePatches, desktopInsertedRowIds)
+  const filteredHome = filterMarketProviderPatches(rawHomePatches)
   const hasProviderConflict = filteredBundles.removedProviderReference
     || filteredProfile.removedProviderReference
     || filteredHome.removedProviderReference

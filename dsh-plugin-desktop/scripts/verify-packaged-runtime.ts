@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import {
   accessSync,
   constants,
+  cpSync,
   existsSync,
   lstatSync,
   mkdtempSync,
@@ -900,6 +901,24 @@ export function verifyPackagedPrimaryRuntime(context: PackagedRuntimeContext): s
 }
 
 /**
+ * Electron Builder filters nested `node_modules` inside mapped `files` entries,
+ * so `@xmanrui/dsh-im/node_modules` must be copied into the packaged app root
+ * before verification and signing.
+ */
+export function ensureBundledDshImDependencies(context: PackagedRuntimeContext): void {
+  if (!context?.appOutDir || usesAsarLayout(context)) return
+  const desktopRoot = context.packager.projectDir ?? DESKTOP_PACKAGE_ROOT
+  const srcModules = join(desktopRoot, 'vendor', 'dsh-im', 'node_modules')
+  const packagedImDir = join(resolvePackagedApplicationRoot(context), 'node_modules', '@xmanrui', 'dsh-im')
+  if (!existsSync(srcModules) || !existsSync(packagedImDir)) return
+  const destModules = join(packagedImDir, 'node_modules')
+  if (!existsSync(destModules)) {
+    cpSync(srcModules, destModules, { recursive: true, dereference: true })
+    console.log(`dsh-plugin-desktop: copied bundled dsh-im runtime dependencies to ${destModules}`)
+  }
+}
+
+/**
  * Run the static packaged-runtime check as Electron Builder's afterPack hook.
  * @param context - Electron Builder's afterPack context.
  * @returns A promise that rejects before signing when the runtime is incomplete.
@@ -911,6 +930,7 @@ export async function afterPack(
   verifyAa: typeof verifyPackagedAgentsAnywhere = verifyPackagedAgentsAnywhere,
   verifyRuntime: typeof verifyPackagedPrimaryRuntime = verifyPackagedPrimaryRuntime,
 ): Promise<void> {
+  ensureBundledDshImDependencies(context)
   const summary = verify(context)
   verifyAa(context)
   verifyRuntime(context)

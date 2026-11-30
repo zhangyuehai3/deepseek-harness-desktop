@@ -1453,6 +1453,19 @@ virtualStoreDirMaxLength: 60
     )
   })
 
+  it('deduplicates redundant user patch inserts for built-in desktop entries', () => {
+    const home = temporaryHome()
+    const profileDir = ensureDesktopProfile(home)
+    writeFileSync(join(profileDir, 'cordis.patch.yml'), [
+      '- insert:',
+      '    - id: xmanrui-dsh-im',
+      "      name: '@xmanrui/dsh-im'",
+      '',
+    ].join('\n'))
+
+    expect(() => prepareDesktopProfile(undefined, home, 'darwin')).not.toThrow()
+  })
+
   it('keeps a Web Client in its owning profile and omits it from desktop', () => {
     const home = temporaryHome()
     const packageName = '@linxin666/dsh-client-ui-skin-whale-song'

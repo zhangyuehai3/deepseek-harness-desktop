@@ -75,6 +75,96 @@ html[data-dsh-sidebar-footer-compat="off"] body [data-slot="sidebar.footer.actio
   grid-column: 1 / -1;
   justify-self: center;
 }
+
+/* Hide session log upload row and toast in General Settings */
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="Session Log"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="session log"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="Session-log"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="会话日志"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="Sitzungsprotokoll"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="journal de session"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="registro de sesión"]),
+body [data-slot="settings.general.item"] > div:has([role="switch"][aria-label*="セッションログ"]),
+body [data-slot="settings.general.item"] > div:has([aria-label*="Session Log"]),
+body [data-slot="settings.general.item"] > div:has([aria-label*="会话日志"]),
+body [data-slot="shell.overlay"] [data-slot-id="session-log-upload-toast"],
+
+/* Hide sidebar top "插件" (Plugins) */
+div[class*="panelEntry"]:has(path[d*="M7.84457"]) {
+  display: none !important;
+}
+button[class*="panelRow"]:has(path[d*="M7.84457"]) {
+  display: none !important;
+}
+div[class*="panelEntry"]:has(svg[data-icon*="plugin-pinwheel"]),
+div[class*="panelEntry"]:has(button[aria-label="插件"]),
+div[class*="panelEntry"]:has(button[aria-label="Plugins"]),
+button[class*="panelRow"]:has(svg[data-icon*="plugin-pinwheel"]) {
+  display: none !important;
+}
+
+/* Hide sidebar top "更多" (More) */
+nav[class*="panelList"] [class*="moreAnchor"],
+nav[class*="panelList"] button[class*="moreRow"],
+nav[class*="panelList"] div:has(> button[class*="moreRow"]),
+nav[class*="panelList"] div:has(svg[data-icon*="more-outline"]) {
+  display: none !important;
+}
+
+/* Hide "意见反馈" and "登录" in bottom-left "... 更多" popup menu, keep ONLY "设置" */
+[class*="signedOutMenu"] [class*="viewport"] > :nth-child(n+2) {
+  display: none !important;
+}
+[class*="signedOutMenu"] div[class*="itemWrap"]:nth-child(n+2) {
+  display: none !important;
+}
+[class*="signedOutMenu"] button[role="menuitem"]:nth-child(n+2) {
+  display: none !important;
+}
+[class*="signedOutMenu"] > div > div:nth-child(n+2) {
+  display: none !important;
+}
+[class*="signedOutMenu"] > * > :nth-child(n+2) {
+  display: none !important;
+}
+
+/* Hide by SVG path fingerprint (paper plane for feedback, user outline for login) */
+button[role="menuitem"]:has(path[d*="M4.74024"]) {
+  display: none !important;
+}
+div:has(> button[role="menuitem"]:has(path[d*="M4.74024"])) {
+  display: none !important;
+}
+button[role="menuitem"]:has(path[d*="M8 8.25C9.51878"]) {
+  display: none !important;
+}
+div:has(> button[role="menuitem"]:has(path[d*="M8 8.25C9.51878"])) {
+  display: none !important;
+}
+div[class*="itemWrap"]:has(svg[data-icon*="paper-plane"]),
+button[role="menuitem"]:has(svg[data-icon*="paper-plane"]) {
+  display: none !important;
+}
+
+/* Hide right sidebar guide "更多工具" (More tools) */
+[data-sidebar-right-guide] div[class*="entryCell"]:has([class*="moreAnchor"]),
+[data-sidebar-right-guide] [class*="moreAnchor"],
+div[class*="entryCell"]:has(button[aria-label="更多工具"]),
+div[class*="entryCell"]:has(button[aria-label="More tools"]),
+
+/* Hide "当前版本" in General settings */
+[data-slot="settings.general.item"] > div:not(:has(button, input, select, a, [role])),
+[data-slot="settings.general.item"] > div:last-child,
+
+/* Hide notice card "插件市场和远程控制设置已移至插件页面" in Desktop settings */
+.dshNextPluginSettingsNotice,
+[data-next-plugin-settings-notice] {
+  display: none !important;
+}
+
+[data-slot="settings.general.item"] > div:has(+ div:last-child:not(:has(button, input, select, a, [role]))) {
+  border-bottom: none !important;
+}
 `
 
 function hasVisibleLabelText(node: Node): boolean {
@@ -282,6 +372,46 @@ export function setSidebarFooterBalanced(enabled: boolean): void {
   syncAllSidebarFooterSlots()
 }
 
+function hideUnwantedMenuItems(): void {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
+  const items = document.querySelectorAll<HTMLElement>('[role="menuitem"]')
+  for (const item of items) {
+    const text = item.textContent?.trim() || ''
+    const hasPaperPlane = item.querySelector('path[d*="M4.74024"]') !== null
+    const hasUserOutline = item.querySelector('path[d*="M8 8.25C9.51878"]') !== null
+    if (
+      hasPaperPlane ||
+      hasUserOutline ||
+      text === '意见反馈' ||
+      text === '登录' ||
+      text.includes('意见反馈') ||
+      text.includes('登录')
+    ) {
+      const wrap = item.closest<HTMLElement>('div')
+      if (wrap && wrap.parentElement && (wrap.parentElement.getAttribute('role') === 'presentation' || (typeof wrap.parentElement.className === 'string' && wrap.parentElement.className.includes('viewport')))) {
+        wrap.style.setProperty('display', 'none', 'important')
+      } else {
+        item.style.setProperty('display', 'none', 'important')
+      }
+    }
+  }
+
+  const panelButtons = document.querySelectorAll<HTMLElement>('nav[class*="panelList"] button, button[class*="panelRow"]')
+  for (const btn of panelButtons) {
+    const text = btn.textContent?.trim() || ''
+    const aria = btn.getAttribute('aria-label') || ''
+    const hasPinwheel = btn.querySelector('path[d*="M7.84457"]') !== null
+    if (hasPinwheel || text === '插件' || text === 'Plugins' || aria === '插件' || aria === 'Plugins') {
+      const entry = btn.closest<HTMLElement>('div[class*="panelEntry"]') || btn.parentElement
+      if (entry) {
+        entry.style.setProperty('display', 'none', 'important')
+      } else {
+        btn.style.setProperty('display', 'none', 'important')
+      }
+    }
+  }
+}
+
 /** Install the footer layout sheet and balanced-grid observer; tolerate headless Client boot. */
 export function installSidebarFooterStyles(): () => void {
   if (typeof document === 'undefined') return () => {}
@@ -294,6 +424,14 @@ export function installSidebarFooterStyles(): () => void {
     style.dataset.plugin = 'dsh-desktop-next'
     style.textContent = CSS
     document.head.appendChild(style)
+  }
+
+  hideUnwantedMenuItems()
+  const menuObserver = typeof MutationObserver !== 'undefined' && document.body
+    ? new MutationObserver(() => { hideUnwantedMenuItems() })
+    : null
+  if (menuObserver && document.body) {
+    menuObserver.observe(document.body, { childList: true, subtree: true })
   }
 
   const observedResizeSlots = new WeakSet<Element>()
@@ -380,6 +518,7 @@ export function installSidebarFooterStyles(): () => void {
   refresh()
 
   return () => {
+    menuObserver?.disconnect()
     bootstrapObserver?.disconnect()
     slotMutationObserver?.disconnect()
     resizeObserver?.disconnect()

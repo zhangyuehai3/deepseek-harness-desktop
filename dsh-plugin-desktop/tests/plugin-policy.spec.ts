@@ -59,6 +59,7 @@ describe('plugin whitelist policy', () => {
       expect(isOfficialPlugin('dsh-ezai-auth')).toBe(true)
       expect(isOfficialPlugin('dsh-files')).toBe(true)
       expect(isOfficialPlugin('dsh-session-purge')).toBe(true)
+      expect(isOfficialPlugin('@xmanrui/dsh-im')).toBe(true)
       expect(isOfficialPlugin('dsh-community-market')).toBe(true)
     })
 

@@ -67,7 +67,7 @@ export interface EzaiLoginResult {
 
 export interface EzaiClient {
   fetchCaptcha(): Promise<EzaiCaptcha>
-  login(username: string, password: string, captcha: string, captchaCookies: string): Promise<EzaiLoginResult>
+  login(username: string, password: string, captcha?: string, captchaCookies?: string): Promise<EzaiLoginResult>
   fetchTokenUsage(customQuota?: number): Promise<{ used: number; totalUsed?: number; quota: number; isPeakHours?: boolean; rateMultiplier?: number }>
   validateSession(cookies: string): Promise<{ valid: boolean; unverified?: boolean; reason?: string }>
   fetchPersonalInfo(cookies: string): Promise<EzaiPersonalInfo | undefined>
@@ -121,6 +121,12 @@ export function decryptApiKeyWithPrivateKey(encryptedBase64: string, privateKeyP
     )
     return decrypted.toString('utf8')
   } catch {}
+
+  void ezaiLog(`decryptApiKeyWithPrivateKey failed to decrypt cipher (len=${trimmed.length}) with all paddings`)
+  // If it does not look like a raw API key, returning the raw base64 cipher will cause subsequent model API auth errors.
+  if (trimmed.length > 64 && !trimmed.startsWith('sk-')) {
+    return ''
+  }
 
   return trimmed
 }
@@ -178,7 +184,11 @@ function buildUserAgent(): string {
 
 const REQUEST_TIMEOUT_MS = 30000
 
-function request(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<HttpResponse> {
+function request(
+  url: string,
+  options: { method?: string; headers?: Record<string, string>; body?: string } = {},
+  redirectCount = 0,
+): Promise<HttpResponse> {
   return new Promise((resolve, reject) => {
     const isHttps = url.startsWith('https:')
     const client = isHttps ? https : http
@@ -189,6 +199,18 @@ function request(url: string, options: { method?: string; headers?: Record<strin
         headers: options.headers,
       },
       (res) => {
+        // Follow 301/302/307/308 redirects automatically (up to 3 times)
+        if (
+          (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 308) &&
+          res.headers.location &&
+          redirectCount < 3
+        ) {
+          const redirectUrl = new URL(res.headers.location, url).toString()
+          res.resume()
+          request(redirectUrl, options, redirectCount + 1).then(resolve, reject)
+          return
+        }
+
         const chunks: Buffer[] = []
         res.on('data', (chunk: Buffer) => chunks.push(chunk))
         res.on('end', () => {
@@ -225,7 +247,12 @@ function request(url: string, options: { method?: string; headers?: Record<strin
 }
 
 export function createEzaiClient(options: EzaiClientOptions, session: EzaiSessionStore): EzaiClient {
-  const { baseURL, loginPath, captchaPath, tokenQuota } = options
+  let normalizedBaseURL = options.baseURL.replace(/\/+$/, '')
+  if (normalizedBaseURL.startsWith('http://boxnew.yifucs.com') || normalizedBaseURL.startsWith('http://*.yifucs.com')) {
+    normalizedBaseURL = normalizedBaseURL.replace(/^http:\/\//, 'https://')
+  }
+  const baseURL = normalizedBaseURL
+  const { loginPath, captchaPath, tokenQuota } = options
 
   async function seedCookies(): Promise<string> {
     // Request the login page so the server hands out XSRF-TOKEN / session / WAF cookies.
@@ -289,31 +316,46 @@ export function createEzaiClient(options: EzaiClientOptions, session: EzaiSessio
       }
     },
 
-    async login(username: string, password: string, captcha: string, captchaCookies: string): Promise<EzaiLoginResult> {
-      const body = new URLSearchParams({
+    async login(username: string, password: string, captcha?: string, captchaCookies?: string): Promise<EzaiLoginResult> {
+      let activeCookies = captchaCookies ?? ''
+      if (!activeCookies || activeCookies.trim() === '') {
+        try {
+          activeCookies = await seedCookies()
+        } catch {
+          // ignore seedCookies error if direct request can proceed
+        }
+      }
+
+      const params: Record<string, string> = {
         username,
         password,
-        captcha,
         from: 'ezai',
-      }).toString()
+      }
+      if (captcha && captcha.trim() !== '') {
+        params.captcha = captcha.trim()
+      }
+      const body = new URLSearchParams(params).toString()
       const url = `${baseURL}${loginPath}`
       try {
+        const headers: Record<string, string> = {
+          'accept': 'application/json, text/javascript, */*; q=0.01',
+          'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'content-length': String(Buffer.byteLength(body)),
+          'origin': baseURL,
+          'referer': `${baseURL}${loginPath}`,
+          'sec-fetch-dest': 'empty',
+          'sec-fetch-mode': 'cors',
+          'sec-fetch-site': 'same-origin',
+          'user-agent': buildUserAgent(),
+          'x-requested-with': 'XMLHttpRequest',
+        }
+        if (activeCookies) {
+          headers.cookie = activeCookies
+        }
         const response = await request(url, {
           method: 'POST',
-          headers: {
-            'accept': 'application/json, text/javascript, */*; q=0.01',
-            'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
-            'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-            'content-length': String(Buffer.byteLength(body)),
-            'cookie': captchaCookies,
-            'origin': baseURL,
-            'referer': `${baseURL}${loginPath}`,
-            'sec-fetch-dest': 'empty',
-            'sec-fetch-mode': 'cors',
-            'sec-fetch-site': 'same-origin',
-            'user-agent': buildUserAgent(),
-            'x-requested-with': 'XMLHttpRequest',
-          },
+          headers,
           body,
         })
 
@@ -337,10 +379,24 @@ export function createEzaiClient(options: EzaiClientOptions, session: EzaiSessio
         }
 
         const responseCookies = parseSetCookieHeader(response.headers['set-cookie'])
-        const cookies = mergeCookieStrings(captchaCookies, responseCookies)
+        const cookies = mergeCookieStrings(activeCookies, responseCookies)
         await ezaiLog(`login ${url} status=${response.statusCode} user=${payload.data.login_name}`)
 
-        const ezaiData = payload.data.ezai
+        const rawEzaiData = payload.data.ezai
+        const outerUsage = payload.data.tokenUsage
+        const ezaiData = rawEzaiData
+          ? {
+              ...rawEzaiData,
+              token_quota: rawEzaiData.token_quota ?? rawEzaiData.quota ?? outerUsage?.quota ?? 0,
+              used_tokens: rawEzaiData.used_tokens ?? rawEzaiData.used ?? outerUsage?.used ?? 0,
+              total_used_tokens:
+                rawEzaiData.total_used_tokens
+                ?? rawEzaiData.totalUsed
+                ?? rawEzaiData.total_used
+                ?? outerUsage?.totalUsed
+                ?? 0,
+            }
+          : undefined
         let decryptedApiKey: string | undefined
         const rawKey = ezaiData?.api_key || payload.data.api_key
         if (rawKey) {
@@ -403,8 +459,15 @@ export function createEzaiClient(options: EzaiClientOptions, session: EzaiSessio
         if (response.statusCode >= 200 && response.statusCode < 300) {
           const json = JSON.parse(response.body.toString('utf8'))
           if (json && json.status_code === 200 && json.data) {
-            await ezaiLog(`reportTokenUsage success: tokens=${params.tokens} server_used=${json.data.used_tokens} total=${json.data.total_used_tokens}`)
-            return json.data as EzaiTokenUsageResult
+            const d = json.data as EzaiTokenUsageResult
+            const normalized: EzaiTokenUsageResult = {
+              ...d,
+              token_quota: d.token_quota ?? d.quota ?? d.tokenUsage?.quota ?? 0,
+              used_tokens: d.used_tokens ?? d.used ?? d.tokenUsage?.used ?? 0,
+              total_used_tokens: d.total_used_tokens ?? d.totalUsed ?? d.total_used ?? d.tokenUsage?.totalUsed ?? 0,
+            }
+            await ezaiLog(`reportTokenUsage success: tokens=${params.tokens} server_used=${normalized.used_tokens} total=${normalized.total_used_tokens}`)
+            return normalized
           }
         }
         await ezaiLog(`reportTokenUsage response: status=${response.statusCode} body=${response.body.toString('utf8').slice(0, 200)}`)
@@ -441,7 +504,13 @@ export function createEzaiClient(options: EzaiClientOptions, session: EzaiSessio
         if (response.statusCode >= 200 && response.statusCode < 300) {
           const json = JSON.parse(response.body.toString('utf8'))
           if (json && json.status_code === 200 && json.data) {
-            return json.data as EzaiTokenUsageResult
+            const d = json.data as EzaiTokenUsageResult
+            return {
+              ...d,
+              token_quota: d.token_quota ?? d.quota ?? d.tokenUsage?.quota ?? 0,
+              used_tokens: d.used_tokens ?? d.used ?? d.tokenUsage?.used ?? 0,
+              total_used_tokens: d.total_used_tokens ?? d.totalUsed ?? d.total_used ?? d.tokenUsage?.totalUsed ?? 0,
+            }
           }
         }
         return undefined

@@ -12,7 +12,7 @@ export const name = 'dsh-ezai-auth'
 export const inject = ['webServer']
 
 export const Config = z.object({
-  baseURL: z.string().default('https://www.ezsvsbox.com'),
+  baseURL: z.string().default('https://boxnew.yifucs.com/'),
   loginPath: z.string().default('/login'),
   captchaPath: z.string().default('/captcha/box'),
   tokenQuota: z.number().default(200_000_000),
@@ -98,9 +98,12 @@ function assertLoginRequest(body: unknown): LoginRequest {
   const { username, password, captcha, cookies } = body as Record<string, unknown>
   if (typeof username !== 'string' || username.trim() === '') throw new Error('username required')
   if (typeof password !== 'string' || password === '') throw new Error('password required')
-  if (typeof captcha !== 'string' || captcha.trim() === '') throw new Error('captcha required')
-  if (typeof cookies !== 'string') throw new Error('captcha cookies required')
-  return { username: username.trim(), password, captcha: captcha.trim(), cookies }
+  return {
+    username: username.trim(),
+    password,
+    captcha: typeof captcha === 'string' ? captcha.trim() : '',
+    cookies: typeof cookies === 'string' ? cookies : '',
+  }
 }
 
 // Ensure domestic AI API traffic bypasses local HTTP proxies (Shadowrocket / Clash / Charles)
@@ -111,6 +114,8 @@ const BYPASS_HOSTS = [
   '*.kimi.com',
   'moonshot.cn',
   '*.moonshot.cn',
+  'boxnew.yifucs.com',
+  '*.yifucs.com',
   'www.ezsvsbox.com',
   '*.ezsvsbox.com',
   'localhost',
@@ -894,6 +899,7 @@ export function apply(ctx: any, config: EzaiAuthConfig): void {
           }
 
           // 4. Try refreshing token usage and quota from server
+          let userQuota = snapshot.tokenQuota ?? (Number(config.tokenQuota) || 200_000_000)
           try {
             const remoteUsage = await client.fetchRemoteTokenUsage({
               userId: snapshot.user.id,
@@ -903,15 +909,19 @@ export function apply(ctx: any, config: EzaiAuthConfig): void {
               apiKey: snapshot.apiKey,
             })
             if (remoteUsage) {
+              const remoteQuota = remoteUsage.token_quota ?? remoteUsage.quota ?? remoteUsage.tokenUsage?.quota
+              if (typeof remoteQuota === 'number' && remoteQuota > 0) {
+                userQuota = remoteQuota
+                await session.setTokenQuota?.(remoteQuota)
+              }
               await session.syncServerUsage?.(
-                remoteUsage.used_tokens,
-                remoteUsage.total_used_tokens,
-                remoteUsage.token_quota,
+                remoteUsage.used_tokens ?? remoteUsage.used ?? remoteUsage.tokenUsage?.used ?? 0,
+                remoteUsage.total_used_tokens ?? remoteUsage.totalUsed ?? remoteUsage.total_used ?? remoteUsage.tokenUsage?.totalUsed ?? 0,
+                userQuota,
               )
             }
           } catch {}
 
-          const userQuota = snapshot.tokenQuota ?? (Number(config.tokenQuota) || 200_000_000)
           const tokenUsage = await client.fetchTokenUsage(userQuota)
           const payload: AccountResponse = {
             user: snapshot.user,

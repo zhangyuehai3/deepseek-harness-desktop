@@ -2,7 +2,7 @@
     - id: ezai-auth
       name: dsh-ezai-auth
       config:
-        baseURL: 'https://www.ezsvsbox.com'
+        baseURL: 'https://boxnew.yifucs.com/'
         loginPath: '/login'
         captchaPath: '/captcha/box'
         tokenQuota: 200000000

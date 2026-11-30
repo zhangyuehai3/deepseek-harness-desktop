@@ -17,7 +17,6 @@ export interface EzaiAccountTabProps extends PropsLocale<'ezai-auth'> {
 interface LoginForm {
   username: string
   password: string
-  captcha: string
 }
 
 async function loadSavedCredentials(): Promise<{ username: string; password: string } | null> {
@@ -72,16 +71,12 @@ function maskPhone(phone: string | undefined): string {
 }
 
 export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTabProps) {
-  const [captcha, setCaptcha] = useState<CaptchaResponse | undefined>(undefined)
-  const [captchaLoading, setCaptchaLoading] = useState(false)
-  const [form, setForm] = useState<LoginForm>({ username: '', password: '', captcha: '' })
+  const [form, setForm] = useState<LoginForm>({ username: '', password: '' })
   const [account, setAccount] = useState<AccountResponse | undefined>(undefined)
   const [checkingSession, setCheckingSession] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
-  const [captchaError, setCaptchaError] = useState<string | undefined>(undefined)
   const [rememberPassword, setRememberPassword] = useState(true)
-  const captchaInputRef = useRef<HTMLInputElement | null>(null)
 
   const fetchAccount = useCallback(async () => {
     try {
@@ -102,27 +97,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
     }
   }, [])
 
-  const fetchCaptcha = useCallback(async () => {
-    setCaptchaLoading(true)
-    try {
-      const response = await fetch('/api/ezai-auth/captcha', { headers: { accept: 'application/json' } })
-      if (!response.ok) {
-        const text = await response.text()
-        const backend = parseBackendError(text)
-        throw new Error(backend ?? `captcha request failed (${response.status})`)
-      }
-      const payload = (await response.json()) as CaptchaResponse
-      setCaptcha(payload)
-      setCaptchaError(undefined)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      setError(message || t('networkError'))
-      setCaptcha(undefined)
-    } finally {
-      setCaptchaLoading(false)
-    }
-  }, [t])
-
   useEffect(() => {
     let active = true
     async function init() {
@@ -138,7 +112,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
                 window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: false } }))
               }
               showDepartmentNoticeModal(payload.message, undefined, payload.title)
-              void fetchCaptcha()
             }
             return
           }
@@ -149,7 +122,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: false } }))
             }
-            void fetchCaptcha()
           }
           return
         }
@@ -168,7 +140,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: false } }))
             }
-            void fetchCaptcha()
           }
         }
       } catch {
@@ -177,7 +148,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: false } }))
           }
-          void fetchCaptcha()
         }
       } finally {
         if (active) {
@@ -185,9 +155,8 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
           if (!isLoggedIn) {
             const saved = await loadSavedCredentials()
             if (active && saved) {
-              setForm((prev) => ({ ...prev, username: saved.username, password: saved.password }))
+              setForm({ username: saved.username, password: saved.password })
               setRememberPassword(true)
-              setTimeout(() => captchaInputRef.current?.focus(), 150)
             }
           }
         }
@@ -197,14 +166,12 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
     return () => {
       active = false
     }
-  }, [fetchCaptcha])
+  }, [])
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (captcha === undefined) return
     setLoading(true)
     setError(undefined)
-    setCaptchaError(undefined)
     try {
       const response = await fetch('/api/ezai-auth/login', {
         method: 'POST',
@@ -212,8 +179,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
         body: JSON.stringify({
           username: form.username,
           password: form.password,
-          captcha: form.captcha,
-          cookies: captcha.cookies,
         }),
       })
       const payload = (await response.json()) as {
@@ -226,8 +191,7 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
 
       if (response.status === 403 || payload.departmentDisallowed) {
         showDepartmentNoticeModal(payload.message, undefined, payload.title)
-        setForm((previous) => ({ ...previous, password: '', captcha: '' }))
-        void fetchCaptcha()
+        setForm((previous) => ({ ...previous, password: '' }))
         return
       }
 
@@ -259,9 +223,7 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
 
       await fetchAccount()
       if (!rememberPassword) {
-        setForm({ username: '', password: '', captcha: '' })
-      } else {
-        setForm((previous) => ({ ...previous, captcha: '' }))
+        setForm({ username: '', password: '' })
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: true, user: payload.user } }))
@@ -269,15 +231,7 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
       onLogin?.(payload.user)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      // Captcha failures are shown directly under the captcha field, matching
-      // the EZSVS_BOX web login layout.
-      if (/验证码/.test(message)) {
-        setCaptchaError(message)
-      } else {
-        setError(t('loginFailed').replace('{{message}}', message))
-      }
-      setForm((previous) => ({ ...previous, captcha: '' }))
-      void fetchCaptcha()
+      setError(t('loginFailed').replace('{{message}}', message))
     } finally {
       setLoading(false)
     }
@@ -287,17 +241,15 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
     try {
       await fetch('/api/ezai-auth/logout', { method: 'POST' })
       setAccount(undefined)
-      void fetchCaptcha()
       const saved = await loadSavedCredentials()
       if (saved) {
-        setForm({ username: saved.username, password: saved.password, captcha: '' })
+        setForm({ username: saved.username, password: saved.password })
         setRememberPassword(true)
-        setTimeout(() => captchaInputRef.current?.focus(), 150)
       } else {
-        setForm({ username: '', password: '', captcha: '' })
+        setForm({ username: '', password: '' })
       }
       if (typeof window !== 'undefined') {
-        (window as any).__EZAI_LOGGED_IN__ = false
+        ;(window as any).__EZAI_LOGGED_IN__ = false
         window.dispatchEvent(new CustomEvent('ezai-auth:state-change', { detail: { loggedIn: false } }))
       }
     } catch (err) {
@@ -308,7 +260,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
 
   const updateField = (field: keyof LoginForm) => (event: React.ChangeEvent<HTMLInputElement>) => {
     if (error !== undefined) setError(undefined)
-    if (captchaError !== undefined) setCaptchaError(undefined)
     setForm((previous) => ({ ...previous, [field]: event.target.value }))
   }
 
@@ -555,62 +506,6 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
         </div>
       </label>
 
-      <label className="dshEzaiAuthField">
-        <span className="dshEzaiAuthLabel">{t('captcha')}</span>
-        <div className="dshEzaiAuthCaptchaRow">
-          <div className="dshEzaiAuthInputWrap dshEzaiAuthCaptchaWrap">
-            <span className="dshEzaiAuthInputIcon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
-            </span>
-            <input
-              ref={captchaInputRef}
-              className="dshEzaiAuthInput"
-              type="text"
-              value={form.captcha}
-              onChange={updateField('captcha')}
-              placeholder={t('captchaPlaceholder')}
-              disabled={loading}
-              required
-            />
-          </div>
-
-          <div
-            className="dshEzaiAuthCaptchaBox"
-            onClick={fetchCaptcha}
-            title={t('refreshHint')}
-            role="button"
-            tabIndex={0}
-          >
-            {captchaLoading ? (
-              <span className="dshEzaiAuthCaptchaLoading">
-                <div className="dshEzaiAuthSpinner" style={{ width: '12px', height: '12px', borderColor: 'rgba(38,92,90,0.25)', borderTopColor: '#98C455' }} />
-                <span>{t('refreshCaptcha')}</span>
-              </span>
-            ) : captcha !== undefined ? (
-              <img
-                className="dshEzaiAuthCaptchaImg"
-                src={captcha.imageBase64}
-                alt={t('captcha')}
-              />
-            ) : (
-              <span className="dshEzaiAuthCaptchaLoading">{t('refreshCaptcha')}</span>
-            )}
-          </div>
-        </div>
-        {captchaError !== undefined && (
-          <div className="dshEzaiAuthCaptchaError" role="alert">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <span>{captchaError}</span>
-          </div>
-        )}
-      </label>
-
       <label className="dshEzaiAuthRememberRow">
         <input
           type="checkbox"
@@ -636,7 +531,7 @@ export function EzaiAccountTab({ t, onLogin, hideHeader = false }: EzaiAccountTa
       <button
         type="submit"
         className="dshEzaiAuthSubmit"
-        disabled={loading || captcha === undefined}
+        disabled={loading}
       >
         {loading && <span className="dshEzaiAuthSpinner" />}
         <span>{loading ? t('loggingIn') : t('login')}</span>

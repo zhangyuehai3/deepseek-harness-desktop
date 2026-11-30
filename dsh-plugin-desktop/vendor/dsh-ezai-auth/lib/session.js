@@ -382,11 +382,9 @@ export function createSessionStore(options = {}) {
             const currentWeek = getCurrentWeekKey(getTrustedDate(itemActive));
             const cleanUsed = Math.max(0, Number(used) || 0);
             const cleanTotalUsed = Math.max(0, Number(totalUsed) || 0);
-            // Ensure monotonicity against existing checkpoints
+            // Trust the server's authoritative weekly usage so admin resets (to 0 or lower) take effect.
             const existingCheckpoint = inMemoryServerCheckpoints[accountKey];
-            const finalUsed = (existingCheckpoint && existingCheckpoint.week === currentWeek)
-                ? Math.max(existingCheckpoint.used, cleanUsed)
-                : cleanUsed;
+            const finalUsed = cleanUsed;
             const finalTotalUsed = existingCheckpoint
                 ? Math.max(existingCheckpoint.totalUsed, cleanTotalUsed)
                 : cleanTotalUsed;

@@ -890,6 +890,19 @@ describe('published package surface', () => {
       'cordis.patch.yml',
       'lib/**',
       'package.json',
+      {
+        from: 'vendor/dsh-im',
+        to: 'node_modules/@xmanrui/dsh-im',
+        filter: [
+          'assets/**',
+          'bin/**',
+          'cordis.patch.yml',
+          'lib/**',
+          'locale/**',
+          'node_modules/**',
+          'package.json',
+        ],
+      },
       '!node_modules/node-pty/build/**',
       '!node_modules/fs-ext/build/**',
     ])

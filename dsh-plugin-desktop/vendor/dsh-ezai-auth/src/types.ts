@@ -4,9 +4,9 @@
 export interface LoginRequest {
   username: string
   password: string
-  captcha: string
-  /** Cookies captured by the captcha endpoint; must be sent back with login. */
-  cookies: string
+  captcha?: string
+  /** Cookies captured by the captcha endpoint; optional. */
+  cookies?: string
 }
 
 /** User object returned by ezsvsbox.com /login on success. */
@@ -24,13 +24,26 @@ export interface EzaiUser {
   qrcode: string
 }
 
+/** Canonical token usage payload returned by updated EZSVS_BOX endpoints. */
+export interface EzaiServerTokenUsage {
+  quota: number
+  used: number
+  totalUsed?: number
+  rateMultiplier?: number
+  isPeakHours?: boolean
+}
+
 /** EZAI quota and key information returned under data.ezai. */
 export interface EzaiLoginEzaiData {
   can_use: number
   quota_type: string
   token_quota: number
+  quota?: number
   used_tokens: number
+  used?: number
   total_used_tokens: number
+  totalUsed?: number
+  total_used?: number
   api_key: string
   key_id?: string
   key_source?: string
@@ -41,6 +54,7 @@ export interface EzaiLoginEzaiData {
 /** User response payload with optional EZAI permissions and encrypted keys. */
 export interface EzaiUserData extends EzaiUser {
   ezai?: EzaiLoginEzaiData
+  tokenUsage?: EzaiServerTokenUsage
   api_key?: string
 }
 
@@ -134,11 +148,16 @@ export interface EzaiTokenUsageResult {
   can_use: number
   quota_type: string
   token_quota: number
+  quota?: number
   used_tokens: number
+  used?: number
   total_used_tokens: number
+  totalUsed?: number
+  total_used?: number
   remaining_tokens: number
   usage_percent?: number
   last_active_at?: string | null
+  tokenUsage?: EzaiServerTokenUsage
 }
 
 /** Captcha response surfaced to the client. */

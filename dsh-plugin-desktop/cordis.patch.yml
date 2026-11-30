@@ -24,7 +24,7 @@
     - id: ezai-auth
       name: dsh-ezai-auth
       config:
-        baseURL: 'https://www.ezsvsbox.com'
+        baseURL: 'https://boxnew.yifucs.com/'
         loginPath: '/login'
         captchaPath: '/captcha/box'
         tokenQuota: 200000000
@@ -33,6 +33,8 @@
       name: dsh-ezai-brand
     - id: session-purge
       name: dsh-session-purge
+    - id: xmanrui-dsh-im
+      name: '@xmanrui/dsh-im'
     # The tray terminal command is hidden while the terminal remains available
     # through plugin recovery and the active profile.
     # - id: desktop-terminal
