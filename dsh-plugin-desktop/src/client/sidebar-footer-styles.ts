@@ -177,7 +177,7 @@ function hideUnwantedMenuItems(): void {
     const aria = btn.getAttribute('aria-label') || ''
     const hasPinwheel = btn.querySelector('path[d*="M7.84457"]') !== null
     if (hasPinwheel || text === '插件' || text === 'Plugins' || aria === '插件' || aria === 'Plugins') {
-      const entry = btn.closest<HTMLElement>('div[class*="panelEntry"]') || btn.parentElement
+      const entry = btn.closest<HTMLElement>('div[class*="panelEntry"]')
       if (entry) {
         entry.style.setProperty('display', 'none', 'important')
       } else {
