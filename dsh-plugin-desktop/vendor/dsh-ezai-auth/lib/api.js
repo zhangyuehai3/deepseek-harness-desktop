@@ -308,18 +308,26 @@ export function createEzaiClient(options, session) {
                 const responseCookies = parseSetCookieHeader(response.headers['set-cookie']);
                 const cookies = mergeCookieStrings(activeCookies, responseCookies);
                 await ezaiLog(`login ${url} status=${response.statusCode} user=${payload.data.login_name}`);
-                const rawEzaiData = payload.data.ezai;
-                const outerUsage = payload.data.tokenUsage;
-                const ezaiData = rawEzaiData
+                // 统一使用 tokenUsage（已收敛为统一规范，字段为 quota / used / totalUsed）
+                const usage = (payload.data.tokenUsage || payload.data.ezai);
+                const ezaiData = usage
                     ? {
-                        ...rawEzaiData,
-                        token_quota: rawEzaiData.token_quota ?? rawEzaiData.quota ?? outerUsage?.quota ?? 0,
-                        used_tokens: rawEzaiData.used_tokens ?? rawEzaiData.used ?? outerUsage?.used ?? 0,
-                        total_used_tokens: rawEzaiData.total_used_tokens
-                            ?? rawEzaiData.totalUsed
-                            ?? rawEzaiData.total_used
-                            ?? outerUsage?.totalUsed
-                            ?? 0,
+                        can_use: usage.can_use ?? 1,
+                        quota_type: usage.quota_type ?? 'inherit',
+                        quota: usage.quota ?? 0,
+                        used: usage.used ?? 0,
+                        totalUsed: usage.totalUsed ?? 0,
+                        // 内存属性对齐
+                        token_quota: usage.quota ?? 0,
+                        used_tokens: usage.used ?? 0,
+                        total_used_tokens: usage.totalUsed ?? 0,
+                        rateMultiplier: usage.rateMultiplier ?? 1,
+                        isPeakHours: usage.isPeakHours ?? true,
+                        api_key: usage.api_key || payload.data.api_key || '',
+                        key_id: usage.key_id,
+                        key_source: usage.key_source,
+                        department_id: usage.department_id,
+                        department_name: usage.department_name,
                     }
                     : undefined;
                 let decryptedApiKey;

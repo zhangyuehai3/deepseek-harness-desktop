@@ -26,29 +26,26 @@ export interface EzaiUser {
 
 /** Canonical token usage payload returned by updated EZSVS_BOX endpoints. */
 export interface EzaiServerTokenUsage {
+  can_use?: number
+  quota_type?: string
   quota: number
   used: number
   totalUsed?: number
   rateMultiplier?: number
   isPeakHours?: boolean
-}
-
-/** EZAI quota and key information returned under data.ezai. */
-export interface EzaiLoginEzaiData {
-  can_use: number
-  quota_type: string
-  token_quota: number
-  quota?: number
-  used_tokens: number
-  used?: number
-  total_used_tokens: number
-  totalUsed?: number
-  total_used?: number
-  api_key: string
+  api_key?: string
   key_id?: string
   key_source?: string
   department_id?: number | string | null
   department_name?: string
+}
+
+/** EZAI quota and key information unified with tokenUsage. */
+export interface EzaiLoginEzaiData extends EzaiServerTokenUsage {
+  token_quota?: number
+  used_tokens?: number
+  total_used_tokens?: number
+  total_used?: number
 }
 
 /** User response payload with optional EZAI permissions and encrypted keys. */
