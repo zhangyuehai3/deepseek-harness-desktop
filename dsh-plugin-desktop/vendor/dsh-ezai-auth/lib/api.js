@@ -178,7 +178,7 @@ function request(url, options = {}, redirectCount = 0) {
 }
 export function createEzaiClient(options, session) {
     let normalizedBaseURL = options.baseURL.replace(/\/+$/, '');
-    if (normalizedBaseURL.startsWith('http://boxnew.yifucs.com') || normalizedBaseURL.startsWith('http://*.yifucs.com')) {
+    if (normalizedBaseURL.startsWith('http://www.ezsvsbox.com') || normalizedBaseURL.startsWith('http://ezsvsbox.com') || normalizedBaseURL.startsWith('http://boxnew.yifucs.com') || normalizedBaseURL.startsWith('http://*.yifucs.com')) {
         normalizedBaseURL = normalizedBaseURL.replace(/^http:\/\//, 'https://');
     }
     const baseURL = normalizedBaseURL;
