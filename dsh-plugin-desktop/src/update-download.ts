@@ -7,19 +7,22 @@ import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import {
   compareSemVerVersions,
   DESKTOP_RELEASE_CHANNEL_HEADER,
+  DESKTOP_VERSION_ENDPOINT,
+  downloadUrlForPlatform,
   parseSemVer,
   parseCanonicalChannelVersion,
   parseCanonicalUpdateVersion,
+  parseUpdateUrls,
   type DesktopReleaseChannel,
 } from './update-checker.ts'
 
 /** Desktop platforms with a fixed installer download endpoint. */
 export type DesktopDownloadPlatform = 'darwin' | 'win32'
 
-/** Fixed download endpoints that record one user-confirmed installer download. */
+/** Fallback manifest endpoints when version check did not supply a resolved installer URL. */
 export const DESKTOP_DOWNLOAD_URLS: Readonly<Record<DesktopDownloadPlatform, string>> = {
-  darwin: 'https://www.dshdesktop.cn/api/downloads/mac',
-  win32: 'https://www.dshdesktop.cn/api/downloads/windows',
+  darwin: DESKTOP_VERSION_ENDPOINT,
+  win32: DESKTOP_VERSION_ENDPOINT,
 }
 
 /** Header pinning a download request and response to the checked release. */
@@ -180,6 +183,45 @@ export async function downloadDesktopUpdate(options: DownloadDesktopUpdateOption
   }
   if (response.body === null) {
     throw new UpdateDownloadError('empty-body', 'The update download service returned an empty body.')
+  }
+  if (!isCustomUrl && (response.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
+    let resolvedUrl: string | undefined
+    try {
+      const payload = await response.json()
+      if (typeof payload === 'object' && payload !== null && !Array.isArray(payload)) {
+        resolvedUrl = downloadUrlForPlatform(parseUpdateUrls(payload as Record<string, unknown>), platform)
+      }
+    } catch (cause) {
+      if (options.signal?.aborted === true || isAbortFailure(cause)) throw aborted(cause)
+      throw new UpdateDownloadError('http-status', 'The update manifest returned invalid JSON.')
+    }
+    if (resolvedUrl === undefined) {
+      throw new UpdateDownloadError('http-status', `The update manifest did not include an installer URL for ${platform}.`)
+    }
+    try {
+      const settled = await options.request(resolvedUrl, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'follow',
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      response = settled.response
+      finalUrl = settled.finalUrl
+    } catch (cause) {
+      if (options.signal?.aborted === true || isAbortFailure(cause)) throw aborted(cause)
+      throw new UpdateDownloadError('network', 'The update installer could not be downloaded.', { cause })
+    }
+    if (response.status !== 200) {
+      await discardResponseBody(response)
+      throw new UpdateDownloadError(
+        'http-status',
+        `The update download service returned HTTP ${String(response.status)}.`,
+        { status: response.status },
+      )
+    }
+    if (response.body === null) {
+      throw new UpdateDownloadError('empty-body', 'The update download service returned an empty body.')
+    }
   }
   try {
     assertSecureDownloadUrl(finalUrl)

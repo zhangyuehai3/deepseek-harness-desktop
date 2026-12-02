@@ -1,7 +1,7 @@
 /** Main-process update ownership survives a stopped or broken Profile Host. */
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { checkForDesktopUpdate, type UpdateCheckResult, type UpdateRequest } from '../../dsh-plugin-desktop/src/update-checker.ts'
+import { checkForDesktopUpdate, downloadUrlForPlatform, type UpdateCheckResult, type UpdateRequest } from '../../dsh-plugin-desktop/src/update-checker.ts'
 import { desktopUpdateFilename, downloadDesktopUpdate, type UpdateArtifactRequest } from '../../dsh-plugin-desktop/src/update-download.ts'
 import { getOrCreateDesktopInstallationId } from '../../dsh-plugin-desktop/src/desktop-installation-id.ts'
 import { atomicJson, privateDirectory, readPrivateFile } from './private-files.ts'
@@ -143,7 +143,9 @@ export class NextUpdates {
         const directory = this.directory = await mkdtemp(join(cache, 'download-'))
         this.set({ phase: 'downloading', version: result.latestVersion, received: 0, total: undefined })
         let lastProgress = 0
+        const downloadUrl = downloadUrlForPlatform(result.urls, platform, this.options.arch)
         const path = await downloadDesktopUpdate({ platform, version: result.latestVersion, channel: 'next',
+          ...(downloadUrl === undefined ? {} : { url: downloadUrl }),
           destinationPath: join(directory, desktopUpdateFilename(platform, result.latestVersion, 'next')),
           request: (url, init) => this.options.artifactRequest(url, this.withArch(init)), expectedSha256: result.installerSha256?.[platform],
           signal: AbortSignal.any([signal, AbortSignal.timeout(60 * 60_000)]), onProgress: (received, total) => {

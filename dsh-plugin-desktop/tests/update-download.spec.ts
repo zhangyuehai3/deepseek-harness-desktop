@@ -556,3 +556,37 @@ it('downloads Next with a pinned release, a distinct filename and byte progress'
   expect(headers.get(DESKTOP_RELEASE_CHANNEL_HEADER)).toBe('next');
   expect(headers.get(DESKTOP_TARGET_VERSION_HEADER)).toBe('2.0.14-next');
 });
+
+it('resolves installer URL dynamically from version.json when url option is omitted', async () => {
+  const root = await temporaryDirectory()
+  const resolvedDmgUrl = 'https://ezaigc-desktop-website.oss-cn-beijing.aliyuncs.com/EZAI%20Desktop-2.2.1-arm64.dmg'
+  const resolvedUniversalUrl = 'https://ezaigc-desktop-website.oss-cn-beijing.aliyuncs.com/EZAI%20Desktop-2.2.1-universal.dmg'
+  const expectedUrl = process.arch === 'arm64' ? resolvedDmgUrl : resolvedUniversalUrl
+  const request = vi.fn<UpdateArtifactRequest>(async (url) => {
+    if (url === DESKTOP_DOWNLOAD_URLS.darwin) {
+      return {
+        response: new Response(JSON.stringify({
+          version: '2.2.1',
+          macArm64: resolvedDmgUrl,
+          macUniversal: resolvedUniversalUrl,
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        }),
+        finalUrl: url,
+      }
+    }
+    return chunkedResponse([dmgArtifact()], { 'content-length': '1024' }, url)
+  })
+  const destinationPath = join(root, desktopUpdateFilename('darwin', '2.2.1'))
+  const downloadedPath = await downloadDesktopUpdate({
+    platform: 'darwin',
+    version: '2.2.1',
+    destinationPath,
+    request,
+  })
+  expect(downloadedPath).toBe(destinationPath)
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[0]?.[0]).toBe(DESKTOP_DOWNLOAD_URLS.darwin)
+  expect(request.mock.calls[1]?.[0]).toBe(expectedUrl)
+})

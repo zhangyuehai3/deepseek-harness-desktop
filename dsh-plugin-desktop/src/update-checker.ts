@@ -287,7 +287,7 @@ function parseVersionResponse(
   }
 }
 
-function parseUpdateUrls(value: Record<string, unknown>): DesktopUpdateUrls | undefined {
+export function parseUpdateUrls(value: Record<string, unknown>): DesktopUpdateUrls | undefined {
   const mac = typeof value.mac === 'string' ? value.mac : undefined
   const macArm64 = typeof value.macArm64 === 'string' ? value.macArm64 : undefined
   const macUniversal = typeof value.macUniversal === 'string' ? value.macUniversal : undefined
