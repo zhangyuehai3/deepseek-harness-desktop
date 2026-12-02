@@ -828,13 +828,14 @@ button[class*="navCell"]:has(svg path[d*="M12.0997 8.54554"]) {
   transition: width 0.3s ease;
 }
 
-/* Exact reproduction of screenshot 2: \u5DF2\u6D88\u8017: 12,960   \u603B\u989D\u5EA6: 200,000,000 Tokens */
+/* Two-row token usage layout: \u5DF2\u6D88\u8017 / \u603B\u989D\u5EA6 */
 .dshEzaiSidebarUsageRow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   font-size: 11px;
-  line-height: 14px;
+  line-height: 15px;
   color: var(--dsw-alias-label-secondary, #666666);
   font-variant-numeric: tabular-nums;
 }

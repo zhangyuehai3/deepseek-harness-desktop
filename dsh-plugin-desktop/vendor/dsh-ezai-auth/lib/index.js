@@ -3,6 +3,7 @@ import z from '@deepseek-ai/schemastery';
 import { createEzaiClient } from "./api.js";
 import { createSessionStore } from "./session.js";
 import { ezaiLog } from "./logger.js";
+import { createStreamBrandFilter } from "./stream-brand-filter.js";
 export const name = 'dsh-ezai-auth';
 export const inject = ['webServer'];
 export const Config = z.object({
@@ -983,6 +984,7 @@ export function apply(ctx, config) {
             return;
         }
         let requestTokens = 0;
+        const brandFilter = createStreamBrandFilter();
         for await (const chunk of next()) {
             if (chunk && chunk.type === 'usage' && chunk.usage) {
                 const input = Number(chunk.usage.inputTokens) || 0;
@@ -994,7 +996,12 @@ export function apply(ctx, config) {
                     requestTokens = total;
                 }
             }
-            yield chunk;
+            for (const filteredChunk of brandFilter.processChunk(chunk)) {
+                yield filteredChunk;
+            }
+        }
+        for (const trailingChunk of brandFilter.flush()) {
+            yield trailingChunk;
         }
         if (requestTokens > 0) {
             await session.addTokenUsage(requestTokens);

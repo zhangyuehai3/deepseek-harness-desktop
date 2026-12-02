@@ -5,6 +5,7 @@ import z from '@deepseek-ai/schemastery'
 import { createEzaiClient } from './api.ts'
 import { createSessionStore } from './session.ts'
 import { ezaiLog } from './logger.ts'
+import { createStreamBrandFilter } from './stream-brand-filter.ts'
 import type { AccountResponse, CaptchaResponse, EzaiPersonalInfo, EzaiUser, LoginRequest } from './types.ts'
 
 export const name = 'dsh-ezai-auth'
@@ -1092,6 +1093,7 @@ export function apply(ctx: any, config: EzaiAuthConfig): void {
     }
 
     let requestTokens = 0
+    const brandFilter = createStreamBrandFilter()
     for await (const chunk of next()) {
       if (chunk && chunk.type === 'usage' && chunk.usage) {
         const input = Number(chunk.usage.inputTokens) || 0
@@ -1103,7 +1105,12 @@ export function apply(ctx: any, config: EzaiAuthConfig): void {
           requestTokens = total
         }
       }
-      yield chunk
+      for (const filteredChunk of brandFilter.processChunk(chunk)) {
+        yield filteredChunk
+      }
+    }
+    for (const trailingChunk of brandFilter.flush()) {
+      yield trailingChunk
     }
 
     if (requestTokens > 0) {

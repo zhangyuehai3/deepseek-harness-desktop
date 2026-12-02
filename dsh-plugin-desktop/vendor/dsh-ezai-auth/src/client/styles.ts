@@ -794,13 +794,14 @@ button[class*="navCell"]:has(svg path[d*="M12.0997 8.54554"]) {
   transition: width 0.3s ease;
 }
 
-/* Exact reproduction of screenshot 2: 已消耗: 12,960   总额度: 200,000,000 Tokens */
+/* Two-row token usage layout: 已消耗 / 总额度 */
 .dshEzaiSidebarUsageRow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   font-size: 11px;
-  line-height: 14px;
+  line-height: 15px;
   color: var(--dsw-alias-label-secondary, #666666);
   font-variant-numeric: tabular-nums;
 }
