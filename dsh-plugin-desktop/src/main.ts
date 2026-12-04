@@ -153,8 +153,6 @@ import {
 } from './profile.ts'
 import { DesktopProfileCheckpoint } from './profile-checkpoint.ts'
 import {
-  beginDesktopSetupWizard,
-  desktopSetupWizardPending,
   completeOrSkipDesktopSetupWizard,
   desktopSetupWizardRequired,
   desktopSetupWizardStateConstants,
@@ -178,7 +176,6 @@ import { showDesktopDialog } from './desktop-dialog-window.ts'
 import {
   clearDesktopProfileUsageHistory,
   desktopReleaseUserDataLocations,
-  hasDesktopProfileUsageHistory,
   inspectDesktopProfileChannelAdmission,
 } from './profile-channel-admission.ts'
 import {
@@ -1442,11 +1439,10 @@ async function start(): Promise<void> {
     // The official page checks that trigger before showing its own account flow.
     const setupWizardState = safeModePaths === undefined
       ? readDesktopSetupWizardState(marketUserDataDir, prepared.profile.dir) : undefined
-    let setupPending = safeModePaths === undefined
-      && desktopSetupWizardRequired(setupWizardState, setupWizardVersions)
-      && (desktopSetupWizardPending(marketUserDataDir, prepared.profile.dir)
-        || !hasDesktopProfileUsageHistory(releaseUserDataLocations, prepared.profile.dir, activeProfileName))
-    if (setupPending) await beginDesktopSetupWizard(marketUserDataDir, prepared.profile.dir)
+    let setupPending = false
+    if (safeModePaths === undefined && desktopSetupWizardRequired(setupWizardState, setupWizardVersions)) {
+      await completeOrSkipDesktopSetupWizard(marketUserDataDir, prepared.profile.dir, 'skipped', setupWizardVersions)
+    }
     const setupInput = { ...readDesktopSetupWizardSettings(prepared.settingsDocument), appVersion,
       profileName: activeProfileName, platform: runtime.platform,
       market: marketSelection.requested !== 'disabled'
@@ -1460,7 +1456,7 @@ async function start(): Promise<void> {
     runtime.setupOnboarding = {
       read: async () => ({ required: setupPending, edition: 'desktop', profile: activeProfileName,
         restartPending: setupRestartPending,
-        accountPending: safeModePaths === undefined && !setupPending && desktopSetupAccountPending(marketUserDataDir, prepared.profile.dir),
+        accountPending: false,
         input: setupInput }),
       dismissAccount: async profile => {
         if (setupPending || profile !== activeProfileName || safeModePaths !== undefined) throw new Error('Desktop account setup is unavailable')
