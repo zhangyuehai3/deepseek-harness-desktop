@@ -727,8 +727,12 @@ export function apply(ctx, config) {
                 }
                 // Persist server-issued API Key
                 if (decryptedApiKey) {
+                    process.env.DEEPSEEK_API_KEY = decryptedApiKey;
                     await session.setApiKey?.(decryptedApiKey);
                     await saveEncryptedApiKey(decryptedApiKey);
+                }
+                else {
+                    void ezaiLog(`login succeeded without decryptedApiKey (user=${user?.login_name || user?.email || user?.id || 'unknown'})`);
                 }
                 const userQuota = (ezaiData && typeof ezaiData.token_quota === 'number' && ezaiData.token_quota > 0)
                     ? ezaiData.token_quota

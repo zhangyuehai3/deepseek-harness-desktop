@@ -4,8 +4,31 @@
  * and never stored in plain text on disk.
  */
 import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+let vaultWriteQueue = Promise.resolve();
+function enqueueVaultWrite(task) {
+    const run = vaultWriteQueue.then(task, task);
+    vaultWriteQueue = run.catch(() => undefined);
+    return run;
+}
+async function atomicWriteVaultFile(targetPath, content) {
+    await mkdir(dirname(targetPath), { mode: 0o700, recursive: true });
+    const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    try {
+        await writeFile(tmpPath, content, { mode: 0o600, encoding: 'utf8' });
+        await rename(tmpPath, targetPath);
+    }
+    catch (err) {
+        await unlink(tmpPath).catch(() => undefined);
+        const code = err?.code;
+        if (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+            await writeFile(targetPath, content, { mode: 0o600, encoding: 'utf8' });
+            return;
+        }
+        throw err;
+    }
+}
 async function getSafeStorage() {
     try {
         const electron = await import('electron');
@@ -62,7 +85,7 @@ export async function saveEncryptedApiKey(key) {
     doc.ciphers = doc.ciphers || {};
     doc.ciphers['default'] = base64Cipher;
     doc.cipher = base64Cipher;
-    await writeFile(vaultPath, JSON.stringify(doc, null, 2), { mode: 0o600, encoding: 'utf8' });
+    await enqueueVaultWrite(() => atomicWriteVaultFile(vaultPath, JSON.stringify(doc, null, 2)));
     return true;
 }
 /**
@@ -174,7 +197,7 @@ export async function saveSavedCredentials(credentials) {
             doc.storage = 'inMemory';
         }
     }
-    await writeFile(vaultPath, JSON.stringify(doc, null, 2), { mode: 0o600, encoding: 'utf8' });
+    await enqueueVaultWrite(() => atomicWriteVaultFile(vaultPath, JSON.stringify(doc, null, 2)));
     return true;
 }
 /**

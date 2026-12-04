@@ -5,8 +5,33 @@
  */
 
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+
+let vaultWriteQueue: Promise<unknown> = Promise.resolve()
+
+function enqueueVaultWrite<T>(task: () => Promise<T>): Promise<T> {
+  const run = vaultWriteQueue.then(task, task)
+  vaultWriteQueue = run.catch(() => undefined)
+  return run
+}
+
+async function atomicWriteVaultFile(targetPath: string, content: string): Promise<void> {
+  await mkdir(dirname(targetPath), { mode: 0o700, recursive: true })
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  try {
+    await writeFile(tmpPath, content, { mode: 0o600, encoding: 'utf8' })
+    await rename(tmpPath, targetPath)
+  } catch (err) {
+    await unlink(tmpPath).catch(() => undefined)
+    const code = (err as NodeJS.ErrnoException)?.code
+    if (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+      await writeFile(targetPath, content, { mode: 0o600, encoding: 'utf8' })
+      return
+    }
+    throw err
+  }
+}
 
 interface VaultDocument {
   version: number
@@ -23,7 +48,7 @@ async function getSafeStorage() {
     if (ss && typeof ss.isEncryptionAvailable === 'function' && ss.isEncryptionAvailable()) {
       return ss
     }
-  } catch {}
+  } catch { }
   return null
 }
 
@@ -70,14 +95,14 @@ export async function saveEncryptedApiKey(key: string): Promise<boolean> {
         },
       }
     }
-  } catch {}
+  } catch { }
 
   const base64Cipher = encryptedBuf.toString('base64')
   doc.ciphers = doc.ciphers || {}
   doc.ciphers['default'] = base64Cipher
   doc.cipher = base64Cipher
 
-  await writeFile(vaultPath, JSON.stringify(doc, null, 2), { mode: 0o600, encoding: 'utf8' })
+  await enqueueVaultWrite(() => atomicWriteVaultFile(vaultPath, JSON.stringify(doc, null, 2)))
   return true
 }
 
@@ -99,14 +124,14 @@ export async function resolveApiKey(): Promise<string> {
           if (decrypted && decrypted.length > 0) {
             return decrypted
           }
-        } catch {}
+        } catch { }
       }
       try {
         const decrypted = Buffer.from(cipher, 'base64').toString('utf8')
         if (decrypted && decrypted.length > 0) {
           return decrypted
         }
-      } catch {}
+      } catch { }
     }
   } catch {
     // Vault does not exist or needs re-encryption
@@ -181,7 +206,7 @@ export async function saveSavedCredentials(credentials: SavedCredentials | null)
         },
       }
     }
-  } catch {}
+  } catch { }
 
   doc.ciphers = doc.ciphers || {}
   if (!credentials) {
@@ -197,7 +222,7 @@ export async function saveSavedCredentials(credentials: SavedCredentials | null)
     }
   }
 
-  await writeFile(vaultPath, JSON.stringify(doc, null, 2), { mode: 0o600, encoding: 'utf8' })
+  await enqueueVaultWrite(() => atomicWriteVaultFile(vaultPath, JSON.stringify(doc, null, 2)))
   return true
 }
 
@@ -225,7 +250,7 @@ export async function getSavedCredentials(): Promise<SavedCredentials | null> {
     if (!decrypted) {
       try {
         decrypted = Buffer.from(cipher, 'base64').toString('utf8')
-      } catch {}
+      } catch { }
     }
 
     if (decrypted) {
@@ -234,7 +259,7 @@ export async function getSavedCredentials(): Promise<SavedCredentials | null> {
         return parsed
       }
     }
-  } catch {}
+  } catch { }
 
   return null
 }

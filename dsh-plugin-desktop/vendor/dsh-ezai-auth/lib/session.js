@@ -1,5 +1,5 @@
 /** Persistent EZAI session store: cookies + logged-in user snapshot + per-account token ledger. */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { createHmac } from 'node:crypto';
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths';
@@ -96,17 +96,42 @@ function parseSnapshot(text) {
 export function createSessionStore(options = {}) {
     const filePath = resolve(options.sessionFile ?? dshHomePath(DEFAULT_SESSION_DIR, DEFAULT_SESSION_FILE));
     const tokensPath = resolve(options.tokensFile ?? dshHomePath(DEFAULT_SESSION_DIR, DEFAULT_TOKENS_FILE));
+    let writeQueue = Promise.resolve();
+    function enqueueWrite(task) {
+        const run = writeQueue.then(task, task);
+        writeQueue = run.catch(() => undefined);
+        return run;
+    }
+    async function atomicWriteFile(targetPath, content) {
+        await mkdir(dirname(targetPath), { mode: DIR_MODE, recursive: true });
+        const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        try {
+            await writeFile(tmpPath, content, { mode: FILE_MODE, encoding: 'utf8' });
+            await rename(tmpPath, targetPath);
+        }
+        catch (err) {
+            await unlink(tmpPath).catch(() => undefined);
+            // Windows antivirus / file lock fallback: retry direct write only if rename failed
+            const code = err?.code;
+            if (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+                await writeFile(targetPath, content, { mode: FILE_MODE, encoding: 'utf8' });
+                return;
+            }
+            throw err;
+        }
+    }
     async function writeSnapshot(snapshot) {
-        await mkdir(dirname(filePath), { mode: DIR_MODE, recursive: true });
-        if (snapshot === undefined) {
-            await writeFile(filePath, '', { mode: FILE_MODE });
-            return;
-        }
-        if (snapshot.user) {
-            const accountKey = snapshot.user.id || snapshot.user.login_name || snapshot.user.email || 'default';
-            snapshot._sig = computeLedgerSignature(accountKey, snapshot.weekKey || '', snapshot.tokenUsed || 0, snapshot.totalTokenUsed || 0, Date.now());
-        }
-        await writeFile(filePath, JSON.stringify(snapshot, null, 2), { mode: FILE_MODE });
+        return enqueueWrite(async () => {
+            if (snapshot === undefined) {
+                await atomicWriteFile(filePath, '');
+                return;
+            }
+            if (snapshot.user) {
+                const accountKey = snapshot.user.id || snapshot.user.login_name || snapshot.user.email || 'default';
+                snapshot._sig = computeLedgerSignature(accountKey, snapshot.weekKey || '', snapshot.tokenUsed || 0, snapshot.totalTokenUsed || 0, Date.now());
+            }
+            await atomicWriteFile(filePath, JSON.stringify(snapshot, null, 2));
+        });
     }
     async function readSnapshot() {
         try {
@@ -153,8 +178,9 @@ export function createSessionStore(options = {}) {
         }
     }
     async function writeAccountTokens(tokens) {
-        await mkdir(dirname(tokensPath), { mode: DIR_MODE, recursive: true });
-        await writeFile(tokensPath, JSON.stringify(tokens, null, 2), { mode: FILE_MODE });
+        return enqueueWrite(async () => {
+            await atomicWriteFile(tokensPath, JSON.stringify(tokens, null, 2));
+        });
     }
     function getMaxLastActiveTime(ledger) {
         let maxTime = 0;
