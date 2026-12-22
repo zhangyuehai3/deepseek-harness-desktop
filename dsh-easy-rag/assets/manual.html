@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>超聚变知识库 · 使用说明书（v2.1.6）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --bg: #f7f8f8; --surface: #ffffff; --border: #e5e7eb; --text: #1f2937;
+    --primary: #265C5A; --primary-soft: #eef5f2; --primary-border: #b8d5cb;
+  }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.65; font-size: 14px;
+  }
+  .page { max-width: 920px; margin: 0 auto; padding: 24px 20px 48px; }
+  header.hero {
+    background: linear-gradient(135deg, #265C5A 0%, #1e4b49 100%);
+    color: #fff; border-radius: 14px; padding: 24px 28px; margin-bottom: 20px;
+  }
+  header.hero h1 { margin: 0 0 8px; font-size: 24px; }
+  header.hero p { margin: 0; opacity: 0.92; }
+  section.card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 22px; margin-bottom: 16px;
+  }
+  h2 { margin: 0 0 12px; font-size: 17px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  code {
+    background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 4px; padding: 1px 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  }
+  .callout {
+    background: var(--primary-soft); border: 1px solid var(--primary-border);
+    border-radius: 8px; padding: 10px 14px; color: #265C5A; font-size: 13px; margin: 10px 0;
+  }
+
+  /* EZAI two-green top bar */
+  :root {
+    --primary: #265C5A;
+    --primary-soft: #eef4f3;
+    --primary-border: #bdd4d1;
+    --accent: #98C455;
+    --accent-soft: #f4f9ec;
+    --accent-border: #cde2a8;
+    --accent-text: #3f5e16;
+  }
+  body::before {
+    content: '';
+    display: block;
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #265C5A 0%, #98C455 100%);
+    margin-bottom: 12px;
+  }
+  h1, h2 { color: #265C5A; }
+  .badge, .tag {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <h1>超聚变知识库 · 使用说明书（v2.1.6）</h1>
+    <p>新增「智能整合（检索 + AI）」默认模式：先混合检索召回原文片段，再由 AI 去重、归纳、标注引用编号后返回。</p>
+  </header>
+
+  <section class="card">
+    <h2>1. 三种问答模式</h2>
+    <ul>
+      <li><strong>智能整合（检索 + AI，默认）</strong>：先调用混合检索召回最多 8 条相关片段，再交给 AI 二次整合成结构化中文答案并标注 <code>[1]</code>、<code>[2]</code> 来源；若服务端 AI 暂不可用，自动降级为本地去重结构化整理，并保留全部原始片段供展开核对。</li>
+      <li><strong>快速问答</strong>：直接调用服务端会话问答接口返回答案与引用。</li>
+      <li><strong>仅混合检索</strong>：只返回匹配的原始知识库片段与得分。</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>2. 已固定的连接参数</h2>
+    <ul>
+      <li><strong>API 地址</strong>：<code>https://rag.ezsvs.com/api/v1</code>（后端内置）。</li>
+      <li><strong>资源链接模式</strong>：<code>handle</code>（限定 Key 兼容模式）。</li>
+      <li><strong>认证凭证</strong>：已内置默认 API Key，界面无需手工配置。</li>
+    </ul>
+    <div class="callout">
+      提示：覆盖安装新版本后，请<strong>完全退出并重启 EZAI Desktop</strong>，确保后端 <code>/api/dsh-easy-rag/synthesize</code> 新路由生效。
+    </div>
+  </section>
+</div>
+</body>
+</html>

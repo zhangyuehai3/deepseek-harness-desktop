@@ -7,7 +7,7 @@ import { createStreamBrandFilter } from "./stream-brand-filter.js";
 export const name = 'dsh-ezai-auth';
 export const inject = ['webServer'];
 export const Config = z.object({
-    baseURL: z.string().default('https://www.ezsvsbox.com/'),
+    baseURL: z.string().default('https://www.ezsvsbox.com'),
     loginPath: z.string().default('/login'),
     captchaPath: z.string().default('/captcha/box'),
     tokenQuota: z.number().default(200_000_000),

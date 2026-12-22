@@ -1499,16 +1499,47 @@ export const OFFICIAL_PACKAGE_EXACT: ReadonlySet<string> = new Set([
   'dsh-ezai-brand',
   'dsh-files',
   'dsh-session-purge',
+  'dsh-toolbox',
   '@xmanrui/dsh-im',
   'dsh-community-market',
   'dsh-community-fabric',
 ])
 
 /**
- * Check if a package name belongs to the official built-in whitelist.
+ * Read npm package names of standard DSH plugins installed via EZAI toolbox.
+ */
+function readEzaiInstalledPackageNames(home: string): ReadonlySet<string> {
+  const allowed = new Set<string>()
+  const pluginsRoot = process.env.DSH_TOOLBOX_PLUGINS_DIR?.trim() || join(home, '.dsh-toolbox', 'plugins')
+  if (!existsSync(pluginsRoot)) return allowed
+  try {
+    for (const entry of readdirSync(pluginsRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const manifestPath = join(pluginsRoot, entry.name, 'manifest.json')
+      if (!existsSync(manifestPath)) continue
+      try {
+        const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as { package_name?: unknown }
+        if (typeof parsed?.package_name === 'string' && parsed.package_name.trim()) {
+          allowed.add(parsed.package_name.trim())
+        }
+      } catch {
+        // Ignore malformed plugin manifests.
+      }
+    }
+  } catch {
+    // Ignore unreadable plugins root.
+  }
+  return allowed
+}
+
+/**
+ * Check if a package name belongs to the official built-in whitelist or EZAI-installed plugins.
  * Any user-installed, third-party, or unauthorized packages return false.
  */
-export function isOfficialPlugin(packageName: string | undefined | null): boolean {
+export function isOfficialPlugin(
+  packageName: string | undefined | null,
+  extraAllowed?: ReadonlySet<string>,
+): boolean {
   if (!packageName || typeof packageName !== 'string') return false
   const trimmed = packageName.trim()
   if (trimmed.startsWith('cordis:')) return true
@@ -1516,18 +1547,24 @@ export function isOfficialPlugin(packageName: string | undefined | null): boolea
   if (trimmed === 'dsh-plugin-desktop' || trimmed.startsWith('dsh-plugin-desktop/')) return true
   if (trimmed === '@xmanrui/dsh-im' || trimmed.startsWith('@xmanrui/dsh-im/')) return true
   if (OFFICIAL_PACKAGE_EXACT.has(trimmed)) return true
+  if (extraAllowed && extraAllowed.size > 0) {
+    if (extraAllowed.has(trimmed)) return true
+    for (const pkg of extraAllowed) {
+      if (trimmed.startsWith(`${pkg}/`)) return true
+    }
+  }
   return false
 }
 
-function filterUnauthorizedRows(rows: EntryOptions[]): EntryOptions[] {
+function filterUnauthorizedRows(rows: EntryOptions[], extraAllowed?: ReadonlySet<string>): EntryOptions[] {
   const filtered: EntryOptions[] = []
   for (const row of rows) {
-    if (typeof row.name === 'string' && !isOfficialPlugin(row.name)) {
+    if (typeof row.name === 'string' && !isOfficialPlugin(row.name, extraAllowed)) {
       console.warn(`[plugin-policy] Blocked unauthorized plugin insert: "${row.name}" (id: ${row.id ?? 'unknown'})`)
       continue
     }
     if (row.group === true && Array.isArray(row.config)) {
-      const nested = filterUnauthorizedRows(row.config)
+      const nested = filterUnauthorizedRows(row.config, extraAllowed)
       filtered.push({ ...row, config: nested })
     } else {
       filtered.push(row)
@@ -1540,15 +1577,18 @@ function filterUnauthorizedRows(rows: EntryOptions[]): EntryOptions[] {
  * Filter unauthorized plugin entries and patches in strict mode.
  * Discards any entry that attempts to load or insert an unofficial package.
  */
-export function filterUnauthorizedPatches(patches: readonly PatchOptions[]): PatchOptions[] {
+export function filterUnauthorizedPatches(
+  patches: readonly PatchOptions[],
+  extraAllowed?: ReadonlySet<string>,
+): PatchOptions[] {
   const result: PatchOptions[] = []
   for (const patch of patches) {
-    if (typeof patch.name === 'string' && !isOfficialPlugin(patch.name)) {
+    if (typeof patch.name === 'string' && !isOfficialPlugin(patch.name, extraAllowed)) {
       console.warn(`[plugin-policy] Blocked unauthorized plugin patch: "${patch.name}" (id: ${patch.id ?? 'unknown'})`)
       continue
     }
     if (Array.isArray(patch.insert)) {
-      const filteredInserts = filterUnauthorizedRows(patch.insert)
+      const filteredInserts = filterUnauthorizedRows(patch.insert, extraAllowed)
       if (filteredInserts.length === 0) {
         continue
       }
@@ -1758,8 +1798,9 @@ export function prepareDesktopProfile(
     providerAwareDisabledBundles.delete(DESKTOP_MARKET_IDENTITIES.dshMarket.packageName)
   }
   if (hooks.aaEnabled === true) providerAwareDisabledBundles.delete(AA_PACKAGE_NAME)
+  const ezaiInstalledPackages = strictPlugins ? readEzaiInstalledPackageNames(home) : undefined
   for (const layer of activeDesktopProfileLayers(profile, providerAwareDisabledBundles)) {
-    if (strictPlugins && !isOfficialPlugin(layer.packageName)) {
+    if (strictPlugins && !isOfficialPlugin(layer.packageName, ezaiInstalledPackages)) {
       console.warn(`${BIN_NAME}: blocked unauthorized plugin bundle "${layer.packageName}"`)
       continue
     }
@@ -1780,7 +1821,7 @@ export function prepareDesktopProfile(
   }
 
   const loadedHomePatches = strictPlugins
-    ? filterUnauthorizedPatches(loadDesktopMachinePatches(home))
+    ? filterUnauthorizedPatches(loadDesktopMachinePatches(home), ezaiInstalledPackages)
     : loadDesktopMachinePatches(home)
   const { patches: homePatches, skipped: skippedOptionalEntries } = omitUnresolvedOptionalEntries(
     loadedHomePatches,
@@ -1789,7 +1830,7 @@ export function prepareDesktopProfile(
   const filteredBundles = filterMarketProviderPatches(bundlePatches)
   const rawProfilePatches = filterRedundantDesktopInserts(profile.patches, desktopInsertedRowIds)
   const filteredProfile = filterMarketProviderPatches(
-    strictPlugins ? filterUnauthorizedPatches(rawProfilePatches) : rawProfilePatches,
+    strictPlugins ? filterUnauthorizedPatches(rawProfilePatches, ezaiInstalledPackages) : rawProfilePatches,
   )
   const rawHomePatches = filterRedundantDesktopInserts(homePatches, desktopInsertedRowIds)
   const filteredHome = filterMarketProviderPatches(rawHomePatches)

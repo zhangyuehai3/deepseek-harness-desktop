@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>工勘布线规则与插件说明文档（v1.0.2）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --bg: #f7f8f8;
+    --surface: #ffffff;
+    --border: #e5e7eb;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #265C5A;
+    --primary-soft: #eef5f2;
+    --primary-border: #b8d5cb;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --warn-text: #92400e;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
+    --danger-text: #991b1b;
+    --info-bg: #eff6ff;
+    --info-border: #bfdbfe;
+    --info-text: #1e40af;
+  }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 14px;
+  }
+  .page { max-width: 1040px; margin: 0 auto; padding: 28px 20px 56px; }
+  header.hero {
+    background: linear-gradient(135deg, #265C5A 0%, #1e4b49 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 28px 32px;
+    margin-bottom: 22px;
+    box-shadow: 0 6px 20px rgba(15, 118, 110, 0.16);
+  }
+  header.hero .eyebrow { font-size: 12px; letter-spacing: 0.06em; opacity: 0.88; margin-bottom: 8px; }
+  header.hero h1 { margin: 0 0 10px; font-size: 26px; font-weight: 700; line-height: 1.25; }
+  header.hero p { margin: 0; font-size: 14px; opacity: 0.92; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .meta-chip {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 12px;
+  }
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  section.card h2 {
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  section.card h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .toc a {
+    text-decoration: none;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .toc a:hover { background: #dcebe5; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #f7f8f8; }
+  .kpi .num { font-size: 24px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+  .kpi .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .table-wrap { overflow-x: auto; margin: 10px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 600; color: #334155; white-space: nowrap; }
+  code {
+    background: #f1f5f9;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: #1f2937;
+  }
+  .callout {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-size: 13.5px;
+    border: 1px solid var(--warn-border);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+  }
+  .callout-danger { border-color: var(--danger-border); background: var(--danger-bg); color: var(--danger-text); }
+  .callout-ok { border-color: var(--primary-border); background: var(--primary-soft); color: #1e4b49; }
+  .callout-info { border-color: var(--info-border); background: var(--info-bg); color: var(--info-text); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .subcard { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: #f7f8f8; }
+  .subcard h4 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+  ul, ol { margin: 6px 0 8px; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; }
+  .b-green { background: #dcfce7; color: #166534; }
+  .b-amber { background: #fef3c7; color: #92400e; }
+  .b-red { background: #fee2e2; color: #991b1b; }
+  .b-blue { background: #dbeafe; color: #1e40af; }
+  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .step {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #fff;
+  }
+  .step .s-title { font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    header.hero { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section.card { break-inside: avoid; }
+    .toc { display: none; }
+  }
+
+  /* EZAI two-green top bar */
+  :root {
+    --primary: #265C5A;
+    --primary-soft: #eef4f3;
+    --primary-border: #bdd4d1;
+    --accent: #98C455;
+    --accent-soft: #f4f9ec;
+    --accent-border: #cde2a8;
+    --accent-text: #3f5e16;
+    --info-bg: #f4f9ec;
+    --info-border: #cde2a8;
+    --info-text: #3f5e16;
+  }
+  body::before {
+    content: '';
+    display: block;
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #265C5A 0%, #98C455 100%);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">EZAI 插件标准文档 · dsh-survey-cabling v1.0.2</div>
+    <h1>工勘布线规则与插件说明文档</h1>
+    <p>依据「项目工勘资料 3」（乌兰察布 NO225 第三批 10 个 M 项目 + M162/M163）提炼的资料筛选流程、拓扑规则、带外约束、字段映射及插件使用手册。</p>
+    <div class="meta-row">
+      <span class="meta-chip">插件包：dsh-survey-cabling-1.0.2.zip</span>
+      <span class="meta-chip">侧边栏入口：工勘布线生成</span>
+      <span class="meta-chip">运行方式：全离线直读 .xlsx / .csv</span>
+      <span class="meta-chip">未修改或备份原始资料</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#ai-step1">1. 第一步：AI 辅助筛选资料</a>
+    <a href="#scope">2. 资料核查范围</a>
+    <a href="#stats">3. 真实上架表统计</a>
+    <a href="#topo-rules">4. 三大业务拓扑规则</a>
+    <a href="#oob-rules">5. 带外硬规则与排除名单</a>
+    <a href="#schema">6. 文件字段映射</a>
+    <a href="#feasibility">7. 整体流程与可行性</a>
+    <a href="#usage">8. 插件安装与使用</a>
+  </nav>
+
+  <section class="card" id="ai-step1">
+    <h2>1. 第一步：AI 辅助筛选与整理必需资料</h2>
+    <div class="callout callout-ok">
+      <strong>先筛再做表：</strong>在正式导入插件生成布线表前，先让 AI 从客户原始文件夹、压缩包、PDF/Word 文档或群附件中<strong>自动筛选出本项目所需的图片与表格</strong>，剔除重复/无关文件并整理成标准「必需资料包」（只读筛选，不修改或删除原文件）。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>资料类别</th>
+            <th>AI 识别特征（文件名 / 图内 / 表头关键词）</th>
+            <th>是否必需</th>
+            <th>整理归档规则</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>标准拓扑图</strong></td>
+            <td>图片含 <code>拓扑</code> / <code>TOP</code> / <code>OOB</code> / <code>DC-7.1L</code> / <code>HPN-8.0XL</code> / <code>RackMGT</code> / <code>EPOD</code></td>
+            <td><span class="badge b-red">必需</span></td>
+            <td>自动去重（如 <code>(1).jpg</code> 副本），仅保留本项目的业务拓扑 + 带外 <code>OOB_3.0L</code> 图。</td>
+          </tr>
+          <tr>
+            <td><strong>位置上架表</strong></td>
+            <td>表格含 <code>机房</code>、<code>包间</code>、<code>机柜编号</code>、<code>实际U位</code>、<code>规划U位</code>、<code>角色</code>、<code>SN</code></td>
+            <td><span class="badge b-red">必需</span></td>
+            <td>按 <code>DC</code> / <code>HPN</code> / <code>MGT</code> 分类归档，供插件多选导入。</td>
+          </tr>
+          <tr>
+            <td><strong>金石项目分组表</strong></td>
+            <td>含 <code>布线项目编号</code>、<code>POD ID</code>、<code>分组编号</code>、<code>ASW</code>、<code>覆盖机柜</code></td>
+            <td><span class="badge b-amber">推荐</span></td>
+            <td>按项目编号（如 <code>NO225-M169</code>）归档，核对机柜覆盖范围。</td>
+          </tr>
+          <tr>
+            <td><strong>带外免接线清单</strong></td>
+            <td>文本/表格注明 <code>不接 MGT</code>、<code>不接 Console</code> 或无源设备（<code>ODF/SHUFFLE</code>）</td>
+            <td><span class="badge b-amber">推荐</span></td>
+            <td>提取设备名称/前缀，填入插件「② 带外规则与排除名单」。</td>
+          </tr>
+          <tr>
+            <td><strong>中期端口表</strong></td>
+            <td>含 <code>EQUIPMENT CABINET</code>、<code>DEVICE</code>、<code>PORT</code>、<code>PEER DEVICE</code>、<code>PEER PORT</code>（24 列）</td>
+            <td><span class="badge b-blue">中期必需</span></td>
+            <td>单独放入「中期端口表」子目录，供插件 Tab ③ 对账稽核。</td>
+          </tr>
+          <tr>
+            <td><strong>无关文件 / 草稿</strong></td>
+            <td><code>.DS_Store</code>、历史废稿、重复截图、非本项目编号文件</td>
+            <td><span class="badge b-green">剔除</span></td>
+            <td>仅列出剔除清单，不纳入工勘必需资料包（不改动原目录）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout-info">
+      <strong>推荐 AI 筛选提示词（直接复制使用）：</strong><br />
+      「请扫描我提供的项目文件夹/文档，按【标准拓扑图、位置上架表、金石项目分组表、带外免接线清单、中期端口表】五类自动筛选出本项目（编号：<code>NO225-Mxxx</code>）所需的必需资料与图片；自动识别重复文件并说明版本差异，列出缺失项和可剔除的无关文件，整理成一份可直接导入工勘布线插件的必需资料清单（不修改原文件）。」
+    </div>
+  </section>
+
+  <section class="card" id="scope">
+    <h2>2. 资料核查范围说明</h2>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="num">4 张</div><div class="lbl">标准拓扑图（全部逐图查看）</div></div>
+      <div class="kpi"><div class="num">3 份</div><div class="lbl">位置上架表（全量读取统计）</div></div>
+      <div class="kpi"><div class="num">12 份</div><div class="lbl">工勘模板 BUILD_*.xlsx</div></div>
+      <div class="kpi"><div class="num">15 份</div><div class="lbl">中期端口表（后24SEG端口表 2）</div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>资料类别</th><th>数量</th><th>核查方式</th><th>核查结论</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>标准拓扑图</td><td>4 张（不重复）</td>
+            <td><span class="badge b-green">全部逐图查看</span></td>
+            <td>覆盖 <code>OOB_3.0L</code>、<code>DC-7.1L-EPOD7.0S</code>、<code>RackMGT1.0S-PPUMGT</code>、<code>HPN-8.0XL-EPOD8.0A4-2P</code>。</td>
+          </tr>
+          <tr>
+            <td>位置上架表</td><td>3 份</td>
+            <td><span class="badge b-green">全量读取统计</span></td>
+            <td><code>DC 位置.xlsx</code>（286 行）、<code>HPN位置.xlsx</code>（312 行）、<code>MGT位置.xlsx</code>（46 行）。</td>
+          </tr>
+          <tr>
+            <td>工勘模板 <code>BUILD_*.xlsx</code></td><td>12 份</td>
+            <td><span class="badge b-blue">全量扫描 Sheet + 细读 M169</span></td>
+            <td>三大项目族：HPN（<code>M154–M158</code>）、DC（<code>M168–M171</code>）、RackMGT（<code>M173</code>），外加 <code>M162/M163</code>。</td>
+          </tr>
+          <tr>
+            <td>中期端口表 <code>后24SEG端口表 2</code></td><td>15 份</td>
+            <td><span class="badge b-blue">全量扫描 Sheet + 抽样校验</span></td>
+            <td><code>M154–M158</code>（VM-G13）、<code>M168–M171</code>（VM-G12 + OOB-G1）、<code>M173</code>（VM-G14 + OOB-G1），代表样本统一为 24 列格式。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="stats">
+    <h2>3. 真实上架表统计（来自项目工勘资料 3）</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>文件</th><th>设备行数</th><th>主要角色分布</th><th>包间分布</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>DC 位置.xlsx</code></td><td>286</td>
+            <td><code>DSW: 192</code>、<code>ATS: 34</code>、<code>OAWN: 33</code>、<code>PSW: 16</code>、<code>ASW: 2</code>、<code>OPWA/OPWN/OPWS/OBW: 各2</code>、<code>OAWS: 1</code></td>
+            <td><code>H1-1: 93</code>、<code>H2-1: 81</code>、<code>I1-2: 48</code>、<code>I2-2: 48</code>、<code>H3-1: 16</code></td>
+          </tr>
+          <tr>
+            <td><code>HPN位置.xlsx</code></td><td>312</td>
+            <td><code>PSW: 240</code>、<code>ASW: 40</code>、<code>DSW: 32</code></td>
+            <td><code>H1-1: 122</code>、<code>H2-1: 100</code>、<code>H3-1: 90</code></td>
+          </tr>
+          <tr>
+            <td><code>MGT位置.xlsx</code></td><td>46</td>
+            <td><code>OPWR: 17</code>、<code>DSW/SSW/PSW: 各8</code>、<code>ASW/OPWS: 各2</code>、<code>OAWS: 1</code></td>
+            <td><code>H2-1: 17</code>、<code>H1-1: 13</code>、<code>H3-1: 8</code>、<code>I2-2: 8</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout-info">
+      对 <code>NO225-OOB-G1_1784686313614.xlsx</code> 的实测校验：<code>OPWS</code>（8 行）与 <code>OAWS</code>（8 行）中 <strong><code>OAWN &gt; 44</code> 口违规为 0</strong>；这两张表出现的跨包间连线属于带外汇聚/核心层的正常上联，与接入层 <code>OAWN</code> 同包间约束需区分看待。
+    </div>
+  </section>
+
+  <section class="card" id="topo-rules">
+    <h2>4. 三大业务拓扑规则</h2>
+    <div class="grid-2">
+      <div class="subcard">
+        <h4>① HPN 架构（<code>HPN-8.0XL-EPOD8.0A4-2P</code>）</h4>
+        <p style="margin:0 0 6px;color:#6b7280;font-size:12.5px;">对应项目：<code>M154–M158</code> · 端口表：<code>NO225-VM-G13</code></p>
+        <ul>
+          <li><code>DSW</code>：区块内顺序拆 <strong>2 个组</strong>，每组 16 台，共 32 台（组-1：<code>1..16</code>，组-2：<code>17..32</code>）。</li>
+          <li><code>PSW</code>：区块内顺序拆 <strong>2 个平面</strong>，每平面 120 台（共 240 台）；平面内再拆 <strong>2 个组</strong>，每组 60 台。</li>
+          <li><code>DSW ↔ PSW</code>：按<strong>组编号互联</strong>，<code>1×400G</code>（总带宽 <code>240×16×1×400G = 1536T</code>，使用 800G 模块）。</li>
+          <li><code>PSW ↔ ASW</code>：ASW 拆 2 个平面（S8-200G 一组 8 台 / S16-200G 一组 16 台），按<strong>平面编号互联</strong>，<code>1×400G</code>。</li>
+          <li>工勘主表：<code>HPNPSW-HPNASW-M15x</code> + <code>带外铜</code>。</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h4>② DC 架构（<code>DC-7.1L-EPOD7.0S</code>）</h4>
+        <p style="margin:0 0 6px;color:#6b7280;font-size:12.5px;">对应项目：<code>M168–M171</code> · 端口表：<code>NO225-VM-G12</code></p>
+        <ul>
+          <li>4 个 <code>DSW</code> 平面与 4 个 <code>PSW</code> 平面按<strong>同平面编号</strong>对应互联，<code>1×400G</code>。</li>
+          <li>工勘主表：<code>DC-DSW-PSW-M1xx</code> + <code>DC-PSW-ASW-M1xx</code> + <code>带外铜</code>（M168/M170 另含 <code>带外光</code>）。</li>
+        </ul>
+        <h4 style="margin-top:14px;">③ RackMGT 架构（<code>RackMGT1.0S-PPUMGT</code>）</h4>
+        <p style="margin:0 0 6px;color:#6b7280;font-size:12.5px;">对应项目：<code>M173</code> · 端口表：<code>NO225-VM-G14</code></p>
+        <ul>
+          <li><code>DSW-1..8 ↔ PSW-1..4</code> 全互联，<code>1×200G</code>（总带宽 <code>4×8×1×200G = 6.4T</code>）。</li>
+          <li><code>PSW-1..4 ↔ ASW-1..2</code> 全互联，<code>1×40G</code>。</li>
+          <li>工勘主表：<code>RackMGT-DSW-PSW-M173</code> + <code>RackMGT-PSW-ASW-M173</code> + <code>RackMGT-OPWR-OAWR-M173</code> + <code>带外铜/带外光</code>。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="oob-rules">
+    <h2>5. 带外硬规则与排除名单</h2>
+    <div class="callout callout-danger">
+      <strong>强制硬约束：<code>OAWN</code> MGT 口最大只能分配到 44 口（<code>1–44</code>）！</strong><br />
+      端口 <strong><code>45–48</code></strong> 固定预留给扩 Console 交换机 / ACS 的 MGT 口，业务设备严禁占用。前期生成超过 44 口时自动滚动到下一台同包间 <code>OAWN</code>；中期端口表对账检测到 <code>OAWN &gt; 44</code> 直接标红告警。
+    </div>
+    <ul>
+      <li><strong><code>ATS</code> Console 口</strong>：端口 <code>1–48</code> 连接网络设备 Console 口（黄色网线）。</li>
+      <li><strong><code>OAWN</code> MGT 口</strong>：端口 <code>1–44</code> 连接网络设备 MGT 口（红色网线）。</li>
+      <li><strong>同包间原则</strong>：接入层网络设备 MGT 口必须上联<strong>所在包间</strong>的 <code>OAWN</code>，不能跨包间；Console 口尽可能上联所在包间 <code>ACS/ATS</code>。</li>
+      <li><strong>双引擎原则</strong>：双引擎设备的两个 MGT 口必须上联<strong>同一台 <code>OAWN</code></strong>。</li>
+      <li><strong>核心与楼宇约束</strong>：<code>OCW/OTW</code> 部署在网络核心机柜；<code>OBW</code> 不跨楼。</li>
+    </ul>
+    <h3>带外排除名单（提前告诉插件，不接 MGT / Console）</h3>
+    <ul>
+      <li><strong>不需要 MGT 线的设备</strong>（默认：<code>ODF</code>、<code>SHUFFLE</code>、<code>OAWN</code>、<code>OPWR</code>、<code>OPWS</code>）。</li>
+      <li><strong>不需要 Console 线的设备</strong>（默认：<code>ODF</code>、<code>SHUFFLE</code>、<code>OAWN</code>、<code>OPWR</code>、<code>OPWS</code>）。</li>
+      <li>规则持久化保存在本机 EZAI 客户端；前期生成时自动跳过，中期对账若仍出现连线会自动提示。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="schema">
+    <h2>6. 文件字段映射规则</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>文件类型</th><th>关键列名 / 格式</th><th>解析规则</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>DC 位置.xlsx</code></td>
+            <td><code>机房 / 包间 / 实际U位 / 规划U位 / 机柜编号 / 角色 / 集群 / SN</code></td>
+            <td>按表头关键词自动匹配，识别 <code>DSW/PSW/ASW/OAWN/ATS</code> 等角色与包间位置。</td>
+          </tr>
+          <tr>
+            <td><code>HPN位置.xlsx</code> / <code>MGT位置.xlsx</code></td>
+            <td>同上（<code>MGT位置</code> 含 <code>ID</code>）</td>
+            <td>可直接多选合并导入。</td>
+          </tr>
+          <tr>
+            <td>金石项目表</td>
+            <td><code>布线项目编号 / 角色 / 架构 / POD ID / 分组编号 / ASW / 集群 / 机房 / 房间 / 机柜 / 机位 / 覆盖机柜</code></td>
+            <td>兼容 <code>房间</code>、<code>机位</code>、<code>ASW</code> 等列名。</td>
+          </tr>
+          <tr>
+            <td>工勘表 <code>带外铜</code></td>
+            <td>左块 Console（黄线）+ 右块 MGT（红线）对称 14 列：<br /><code>本端设备 / 本端包间 / 本端机柜 / 本端U位 / 端口 / 对端设备 / 对端包间 / 对端机柜 / 对端U位 / 对端端口 / 连接线缆 / 米数 / 数量 / 归属项目</code></td>
+            <td>前期自动生成对应关系、线缆颜色与预留端口，<code>米数</code> 列留空供现场工勘填报。</td>
+          </tr>
+          <tr>
+            <td>阿里中期端口表（24 列）</td>
+            <td><code>EQUIPMENT CABINET / DEVICE / PORT / PEER PORT / PEER DEVICE / PEER EQUIPMENT CABINET / SPEED</code></td>
+            <td><code>EQUIPMENT CABINET</code> 拆为 <strong><code>&lt;包间&gt;_&lt;机柜&gt;_&lt;U位&gt;</code></strong>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="feasibility">
+    <h2>7. 整体工作流与可行性结论</h2>
+    <div class="callout callout-ok">
+      <strong>结论：可行性高。</strong>推荐按「AI 筛选资料 → 前期规则预生成 → 中期端口表对账」三步闭环推进。
+    </div>
+    <div class="flow">
+      <div class="step">
+        <div class="s-title">第一步：AI 辅助筛选资料</div>
+        <p style="margin:0;font-size:13px;">自动从客户文档/压缩包/图片中挑出必需拓扑图、上架表、分组表与免接线清单，去重归档。</p>
+      </div>
+      <div class="step">
+        <div class="s-title">第二步：前期工勘预生成</div>
+        <p style="margin:0;font-size:13px;">自动生成约 <strong>70%–85%</strong> 的设备级布线对应关系与带外底表，现场直接拿表测桥架米数。</p>
+      </div>
+      <div class="step">
+        <div class="s-title">第三步：中期端口表对账</div>
+        <p style="margin:0;font-size:13px;">100% 自动解析 A/B 端【设备名称、位置、端口】，比对差异并拦截 <code>OAWN &gt; 44</code> 口违规。</p>
+      </div>
+      <div class="step">
+        <div class="s-title">仍需现场确认项</div>
+        <p style="margin:0;font-size:13px;">实际桥架路由与米数、临时调换机柜/U位、精密 ODF 与光分路器端口跳接。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="usage">
+    <h2>8. 插件安装与使用步骤</h2>
+    <ol>
+      <li><strong>先做资料筛选</strong>：按第 1 节让 AI 从客户原始资料中筛选出必需拓扑图、上架表与免接线清单。</li>
+      <li>安装包位置：<code>/Users/zhangmaomao/jinshi/deepseek-harness-desktop/dsh-survey-cabling/dsh-survey-cabling-1.0.2.zip</code>（21 KB）。</li>
+      <li>在 EZAI 客户端工具箱中安装压缩包，左侧栏点击 <strong>「工勘布线生成」</strong>：
+        <ul>
+          <li><strong>① 前期：生成工勘布线表</strong>：填项目编号、选拓扑模板、设 <code>OAWN</code> 起始口（1–44），多选上传 <code>.xlsx/.csv</code> 上架表或粘贴行，一键生成并导出 UTF-8 BOM CSV。</li>
+          <li><strong>② 带外规则与排除名单</strong>：提前录入不需要 MGT / Console 线的设备名称或前缀关键词。</li>
+          <li><strong>③ 中期：端口表解析与对账</strong>：上传阿里端口表 <code>.xlsx/.csv</code>，自动拆解 A/B 端位置与端口、比对前期差异并输出合规告警。</li>
+          <li><strong>④ 两阶段可行性分析</strong>：查看内嵌分析结论与落地建议。</li>
+        </ul>
+      </li>
+      <li>性能保护：大表（如 192 台 DSW × 240 台 PSW）默认仅预览前 500 行避免卡顿，导出 CSV 包含全量记录。</li>
+    </ol>
+  </section>
+
+  <footer>
+    工勘布线规则与插件说明文档 · v1.0.2 · 离线静态 HTML 版（可直接打印或导出 PDF）
+  </footer>
+</div>
+</body>
+</html>

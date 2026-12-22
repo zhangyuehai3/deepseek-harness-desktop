@@ -1,0 +1,46 @@
+{
+  "name": "dsh-easy-rag",
+  "version": "2.2.0",
+  "description": "EZAI 插件：超聚变知识库问答与技术方案工作台，支持结构化技术方案产出、机型对比、投标应答、报告导出与本地收藏",
+  "keywords": [
+    "ezai",
+    "dsh",
+    "cordis",
+    "plugin",
+    "xfusion",
+    "rag",
+    "knowledge-base"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "assets",
+    "lib",
+    "cordis.patch.yml"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ],
+      "platform": "web"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}

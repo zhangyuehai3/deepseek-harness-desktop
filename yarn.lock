@@ -17935,6 +17935,7 @@ __metadata:
     dsh-ezai-brand: "workspace:^"
     dsh-files: "https://api.github.com/repos/taxueseek/dsh-files/tarball/5759656699e1c4d5c3bea5bac51e674ef52158cd"
     dsh-session-purge: "workspace:^"
+    dsh-toolbox: "workspace:^"
     dshmarket: "npm:1.73.10"
     electron: "npm:44.7.0"
     electron-builder: "npm:26.15.7"
@@ -17988,6 +17989,22 @@ __metadata:
     "@deepseek-ai/dsh-session": ^0.1.1-rc.2
     "@deepseek-ai/dsh-session-persistence": ^0.1.1-rc.2
     "@deepseek-ai/dsh-workspace": ^0.1.1-rc.2
+  languageName: unknown
+  linkType: soft
+
+"dsh-toolbox@workspace:^, dsh-toolbox@workspace:dsh-plugin-desktop/vendor/dsh-toolbox":
+  version: 0.0.0-use.local
+  resolution: "dsh-toolbox@workspace:dsh-plugin-desktop/vendor/dsh-toolbox"
+  dependencies:
+    "@types/node": "npm:^22.20.0"
+    "@types/react": "npm:~18.3.1"
+    "@types/react-dom": "npm:~18.3.1"
+    esbuild: "npm:^0.24.2"
+    typescript: "npm:^5.7.2"
+  peerDependencies:
+    "@deepseek-ai/cordis": "*"
+    react: ^18.2.0
+    react-dom: ^18.2.0
   languageName: unknown
   linkType: soft
 

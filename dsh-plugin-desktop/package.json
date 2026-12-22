@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-desktop",
-  "version": "2.2.1",
+  "version": "2.2.3",
   "description": "EZAI Desktop: an Electron shell composed as an EZAI Harness Cordis plugin",
   "desktopName": "dsh-desktop.desktop",
   "license": "MIT",
@@ -343,6 +343,7 @@
     "dsh-ezai-brand": "workspace:^",
     "dsh-files": "https://api.github.com/repos/taxueseek/dsh-files/tarball/5759656699e1c4d5c3bea5bac51e674ef52158cd",
     "dsh-session-purge": "workspace:^",
+    "dsh-toolbox": "workspace:^",
     "dshmarket": "1.73.10",
     "fs-ext": "2.1.1",
     "koffi": "3.1.1",

@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>工勘布线关系表生成与端口对账工具</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --bg: #f7f8f8;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #265C5A;
+    --primary-hover: #1e4b49;
+    --primary-soft: #eef5f2;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --warn-text: #92400e;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
+    --danger-text: #991b1b;
+    --ok-bg: #ecfdf5;
+    --ok-border: #a7f3d0;
+    --ok-text: #065f46;
+  }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; }
+  .tabs {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px; margin-bottom: 14px;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  input[type="text"], input[type="number"], select, textarea {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 12.5px;
+    color: var(--text);
+    background: #fff;
+    font-family: inherit;
+    width: 100%;
+  }
+  textarea { resize: vertical; min-height: 82px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+  .btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .kpi {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #f7f8f8;
+  }
+  .kpi .val { font-size: 20px; font-weight: 700; color: var(--primary); }
+  .kpi .lbl { font-size: 11.5px; color: var(--muted); }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 500;
+  }
+  .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+  .badge-err { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border); }
+  .badge-info { background: var(--primary-soft); color: var(--primary); border: 1px solid #b8d5cb; }
+  .callout {
+    border-radius: 8px; padding: 10px 12px; font-size: 12.5px;
+    border: 1px solid var(--warn-border);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+  }
+  .callout-ok {
+    border-color: var(--ok-border);
+    background: var(--ok-bg);
+    color: var(--ok-text);
+  }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
+  th, td { border-bottom: 1px solid #f1f5f9; padding: 6px 8px; text-align: left; white-space: nowrap; }
+  th { background: #f1f5f9; font-weight: 600; color: #334155; position: sticky; top: 0; }
+  tr:hover td { background: #f7f8f8; }
+  .subtabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+  ul.clean { margin: 6px 0; padding-left: 18px; }
+  ul.clean li { margin: 4px 0; }
+  .pill-list { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #f1f5f9; border: 1px solid #cbd5e1;
+    border-radius: 999px; padding: 2px 10px; font-size: 12px;
+  }
+  .pill button { border: none; background: transparent; cursor: pointer; color: #dc2626; font-weight: 700; padding: 0; }
+
+  /* EZAI two-green top bar */
+  :root {
+    --primary: #265C5A;
+    --primary-hover: #1e4b49;
+    --primary-soft: #eef4f3;
+    --accent: #98C455;
+    --accent-soft: #f4f9ec;
+    --accent-border: #cde2a8;
+    --accent-text: #3f5e16;
+    --ok-bg: #f4f9ec;
+    --ok-border: #cde2a8;
+    --ok-text: #265C5A;
+  }
+  body::before {
+    content: '';
+    display: block;
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #265C5A 0%, #98C455 100%);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: #265C5A;
+    box-shadow: 0 0 0 3px rgba(152, 196, 85, 0.28);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="gen">① 前期：生成工勘布线表</button>
+    <button class="tab-btn" data-tab="oob">② 带外规则与排除名单</button>
+    <button class="tab-btn" data-tab="port">③ 中期：端口表解析与对账</button>
+    <button class="tab-btn" data-tab="analysis">④ 两阶段可行性分析</button>
+  </div>
+
+  <!-- TAB 1 -->
+  <div id="tab-gen" class="panel active">
+    <div class="card">
+      <h3>项目参数与拓扑模板</h3>
+      <div class="grid-4">
+        <label class="field">项目编号
+          <input type="text" id="projId" value="NO225-M169" />
+        </label>
+        <label class="field">业务拓扑模板
+          <select id="topoTemplate">
+            <option value="DC-7.1L">DC-7.1L-EPOD7.0S（4平面 1×400G）</option>
+            <option value="RackMGT1.0S">RackMGT1.0S-PPUMGT（DSW-PSW 全互联 200G）</option>
+            <option value="HPN-8.0XL">HPN-8.0XL-EPOD-8.0A4（PSW-ASW）</option>
+            <option value="OOB_3.0L">仅带外 OOB_3.0L（MGT + Console）</option>
+          </select>
+        </label>
+        <label class="field">OAWN MGT 起始口（上限 44）
+          <input type="number" id="oawnStartPort" min="1" max="44" value="5" />
+        </label>
+        <label class="field">ATS Console 起始口（上限 48）
+          <input type="number" id="atsStartPort" min="1" max="48" value="1" />
+        </label>
+      </div>
+      <div class="callout" style="margin-top:10px;">
+        硬约束：<strong>OAWN</strong> 的 MGT 口最大只能分配到 <strong>44 口（1–44）</strong>，<strong>45–48 口</strong>固定预留给扩 Console 交换机 / ACS 的 MGT；超过 44 口会自动滚动至下一台同包间 OAWN。已在「② 带外规则与排除名单」中登记的设备会自动跳过 MGT / Console 跳线。
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>上传位置上架表（支持离线直读 .xlsx / .csv）</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="file" id="placementFiles" accept=".xlsx,.csv,.tsv" multiple />
+          <button class="btn" id="btnLoadDemo">载入 NO225-M169 示例</button>
+          <button class="btn" id="btnClearPlacement">清空</button>
+        </div>
+        <div id="placementSummary" class="hint">尚未导入上架表。可同时多选 DC 位置.xlsx、HPN位置.xlsx、MGT位置.xlsx 或金石项目表。</div>
+        <label class="field" style="margin-top:8px;">或直接粘贴 Excel 行（Tab 分隔，含表头）
+          <textarea id="placementPaste" placeholder="机房&#9;包间&#9;实际U位&#9;规划U位&#9;机柜编号&#9;角色&#9;集群&#9;SN"></textarea>
+        </label>
+        <div class="row" style="margin-top:6px;">
+          <button class="btn" id="btnParsePaste">解析粘贴数据</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>导入设备统计与生成</h3>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="kpi"><div class="val" id="statTotalDev">0</div><div class="lbl">设备总数</div></div>
+          <div class="kpi"><div class="val" id="statDsw">0</div><div class="lbl">DSW</div></div>
+          <div class="kpi"><div class="val" id="statPsw">0</div><div class="lbl">PSW</div></div>
+          <div class="kpi"><div class="val" id="statAsw">0</div><div class="lbl">ASW / 其他</div></div>
+        </div>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="kpi"><div class="val" id="statOawn">0</div><div class="lbl">OAWN / OAWS</div></div>
+          <div class="kpi"><div class="val" id="statAts">0</div><div class="lbl">ATS / Console</div></div>
+          <div class="kpi"><div class="val" id="statExcluded">0</div><div class="lbl">已排除带外</div></div>
+          <div class="kpi"><div class="val" id="statLinks">0</div><div class="lbl">生成跳线条数</div></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="btnGenerate">一键生成工勘布线关系表</button>
+          <button class="btn" id="btnExportCur">导出当前页 CSV</button>
+          <button class="btn" id="btnExportAll">导出全部合并 CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <div class="subtabs">
+          <button class="btn btn-primary" data-sheet="dsw_psw">DC-DSW-PSW (<span id="cntDswPsw">0</span>)</button>
+          <button class="btn" data-sheet="psw_asw">DC-PSW-ASW (<span id="cntPswAsw">0</span>)</button>
+          <button class="btn" data-sheet="oob_copper">带外铜 MGT+Console (<span id="cntOob">0</span>)</button>
+        </div>
+        <input type="text" id="filterGen" placeholder="搜索设备/机柜/包间..." style="width:220px;" />
+      </div>
+      <div class="table-wrap" style="max-height:380px;">
+        <table id="genTable"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2 -->
+  <div id="tab-oob" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h3>不需要 MGT 线的设备名称 / 前缀</h3>
+        <div class="hint">支持完整设备名或前缀/关键词（不区分大小写，自动持久化保存在本机 EZAI 客户端内）。</div>
+        <div class="row" style="margin-top:8px;">
+          <input type="text" id="inputExMgt" placeholder="例如：OAWN, ATS, ACS, ODF, SERVER-NO-MGT" />
+          <button class="btn btn-primary" id="btnAddExMgt">添加</button>
+        </div>
+        <div class="pill-list" id="listExMgt"></div>
+      </div>
+
+      <div class="card">
+        <h3>不需要 Console 线的设备名称 / 前缀</h3>
+        <div class="hint">在生成工勘「带外铜」表和中期端口表合规校验时都会自动应用。</div>
+        <div class="row" style="margin-top:8px;">
+          <input type="text" id="inputExCon" placeholder="例如：ODF, OPWR, OAWN, SHUFFLE" />
+          <button class="btn btn-primary" id="btnAddExCon">添加</button>
+        </div>
+        <div class="pill-list" id="listExCon"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>带外 OOB_3.0L 刚性布线规则（已从拓扑图提取）</h3>
+      <ul class="clean">
+        <li><strong>OAWN MGT 端口上限：</strong>仅允许使用 <strong>1–44 口</strong>连接网络设备 MGT 口；<strong>45–48 口</strong>预留给扩 Console 交换机 / ACS 的 MGT 口，严禁业务设备占用。</li>
+        <li><strong>ATS Console 端口上限：</strong><strong>1–48 口</strong>连接网络设备 Console 口（黄色网线）。</li>
+        <li><strong>同包间原则：</strong>网络设备 MGT 口必须上联<strong>所在包间</strong>的 OAWN，严禁跨包间上联；Console 口尽可能上联所在包间的 ACS/ATS。</li>
+        <li><strong>双引擎原则：</strong>双引擎设备的两个 MGT 口必须上联<strong>同一台 OAWN</strong>。</li>
+        <li><strong>核心与楼宇约束：</strong>OCW/OTW 部署在网络核心机柜；OBW 不跨楼。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- TAB 3 -->
+  <div id="tab-port" class="panel">
+    <div class="card">
+      <h3>导入中期阿里端口表（后24SEG 24 列标准格式）</h3>
+      <div class="row" style="margin-bottom:8px;">
+        <input type="file" id="portFile" accept=".xlsx,.csv,.tsv" />
+        <button class="btn" id="btnLoadPortDemo">载入模拟端口表（含违规样例）</button>
+        <button class="btn btn-primary" id="btnReconcile">与前期工勘表对账</button>
+        <button class="btn" id="btnExportPort">导出解析+对账 CSV</button>
+      </div>
+      <div class="hint">自动识别 <code>EQUIPMENT CABINET</code>（格式：<code>&lt;包间&gt;_&lt;机柜&gt;_&lt;U位&gt;</code>）、<code>DEVICE</code>、<code>PORT</code> 与对端 <code>PEER DEVICE</code>、<code>PEER EQUIPMENT CABINET</code>、<code>PEER PORT</code>。</div>
+      <div class="grid-4" style="margin-top:10px;">
+        <div class="kpi"><div class="val" id="pTotal">0</div><div class="lbl">端口表条数</div></div>
+        <div class="kpi"><div class="val" id="pMatched">0</div><div class="lbl">与前期匹配</div></div>
+        <div class="kpi"><div class="val" id="pMissing">0</div><div class="lbl">前期有/端口表缺</div></div>
+        <div class="kpi"><div class="val" id="pViolations">0</div><div class="lbl">合规告警</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <div class="subtabs">
+          <button class="btn btn-primary" data-ptab="parsed">A/B端解析结果</button>
+          <button class="btn" data-ptab="diff">差异对账</button>
+          <button class="btn" data-ptab="violations">规则告警（&gt;44口/跨包间/排除命中）</button>
+        </div>
+        <input type="text" id="filterPort" placeholder="搜索设备/端口/告警..." style="width:220px;" />
+      </div>
+      <div class="table-wrap" style="max-height:420px;">
+        <table id="portTable"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4 -->
+  <div id="tab-analysis" class="panel">
+    <div class="card">
+      <h3>基于「项目工勘资料 3」真实样本的两阶段可行性分析</h3>
+      <div class="callout-ok" style="margin-bottom:10px;">
+        结论：<strong>可行性高（前期可自动化生成约 70%–85% 的工勘底表关系）</strong>，建议采用「前期规则预生成 + 中期端口表回填对账」的双阶段闭环，而不是强求前期一步到位写出精确端口。
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>阶段与输入资料</th>
+              <th>实际字段覆盖情况（基于真实样本）</th>
+              <th>AI/工具可自动化部分</th>
+              <th>仍需人工或后期确认项</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>前期工勘</strong><br/>TOP 图 + <code>DC/HPN/MGT位置.xlsx</code> + <code>金石项目表</code></td>
+              <td>包含：机房、包间、实际U位、规划U位、机柜编号、角色（<code>DSW/PSW/ASW/OAWS/OPWR</code>）、SN、POD/分组编号。</td>
+              <td>
+                • 自动生成 <code>DC-DSW-PSW</code> 与 <code>DC-PSW-ASW</code> 设备级对应关系<br/>
+                • 生成 <code>带外铜</code>（MGT 红线 / Console 黄线）左右双块底表<br/>
+                • 自动应用排除名单、同包间归属、<code>OAWN 1–44</code> 口上限规则
+              </td>
+              <td>
+                • 现场桥架实际布线米数（工勘核心工作）<br/>
+                • 临时调整机柜/U位后的差异更新<br/>
+                • 精密 ODF 跳接与光分路器端口
+              </td>
+            </tr>
+            <tr>
+              <td><strong>中期端口表</strong><br/>阿里 <code>后24SEG端口表 2</code>（24 列统一格式）</td>
+              <td><code>NO225-OOB-G1</code>、<code>NO225-VM-G12/G13</code> 均统一为 24 列，含 A/B 端设备名、端口、<code>&lt;包间&gt;_&lt;机柜&gt;_&lt;U位&gt;</code>、速率、<code>SHUFFLE BOX</code> 与光分路器信息。</td>
+              <td>
+                • 100% 自动拆解 A/B 端【设备名称、设备位置、设备端口】<br/>
+                • 与前期表对账，标记新增/缺失/端口变更<br/>
+                • 自动拦截 <code>OAWN &gt; 44</code> 口、跨包间上联、排除设备误连
+              </td>
+              <td>
+                • 若现场已按前期底表拉线但阿里端口表换口，需人工确认是否跳接调整或重做标签
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>后续落地方向建议</h3>
+      <ul class="clean">
+        <li><strong>第一步（立即可用）：</strong>用本插件的「① 前期生成」导入上架表，5 秒产出 <code>DC-DSW-PSW</code>、<code>DC-PSW-ASW</code>、<code>带外铜</code> 关系底表，现场直接拿表测米数，省掉重复做表时间。</li>
+        <li><strong>第二步（模板沉淀）：</strong>把每个项目的新拓扑（如 <code>DC-7.1L</code>、<code>RackMGT1.0S</code>、<code>HPN-8.0XL</code>）的平面互联比例固化为规则模板，同时把带外排除名单按客户/项目归档。</li>
+        <li><strong>第三步（中期闭环）：</strong>阿里给到端口表后直接丢进「③ 中期对账」，自动检出 <code>&gt;44</code> 口违规、跨包间上联以及漏掉/多余的跳线，形成可审计的差异清单。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const LS_KEY = 'dsh_survey_cabling_rules_v1';
+  const defaultRules = {
+    excludeMgt: ['ODF', 'SHUFFLE', 'OAWN', 'OPWR', 'OPWS'],
+    excludeCon: ['ODF', 'SHUFFLE', 'OAWN', 'OPWR', 'OPWS']
+  };
+
+  function loadRules() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return { ...defaultRules };
+      const p = JSON.parse(raw);
+      return {
+        excludeMgt: Array.isArray(p.excludeMgt) ? p.excludeMgt : [...defaultRules.excludeMgt],
+        excludeCon: Array.isArray(p.excludeCon) ? p.excludeCon : [...defaultRules.excludeCon]
+      };
+    } catch { return { ...defaultRules }; }
+  }
+  function saveRules() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state.rules)); } catch {}
+  }
+
+  const state = {
+    rules: loadRules(),
+    devices: [],      // { name, room, rack, u, role, cluster, sn, source }
+    gen: { dsw_psw: [], psw_asw: [], oob_copper: [] },
+    activeSheet: 'dsw_psw',
+    portRows: [],     // parsed A/B records
+    diffRows: [],
+    violations: [],
+    activePortTab: 'parsed'
+  };
+
+  // --- Tabs ---
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('[data-sheet]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeSheet = btn.dataset.sheet;
+      document.querySelectorAll('[data-sheet]').forEach(b => b.classList.toggle('btn-primary', b === btn));
+      renderGenTable();
+    });
+  });
+
+  document.querySelectorAll('[data-ptab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activePortTab = btn.dataset.ptab;
+      document.querySelectorAll('[data-ptab]').forEach(b => b.classList.toggle('btn-primary', b === btn));
+      renderPortTable();
+    });
+  });
+
+  // --- Pure-JS offline XLSX / ZIP reader ---
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('当前内核不支持 DecompressionStream，请改用 CSV 上传或粘贴数据');
+    }
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const res = await new Response(ds.readable).arrayBuffer();
+    return new Uint8Array(res);
+  }
+
+  async function unzip(arrayBuffer) {
+    const view = new DataView(arrayBuffer);
+    const bytes = new Uint8Array(arrayBuffer);
+    const dec = new TextDecoder('utf-8');
+    let eocdOffset = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+    }
+    if (eocdOffset < 0) throw new Error('无效的 .xlsx (ZIP) 文件');
+    const cdCount = view.getUint16(eocdOffset + 10, true);
+    let cdOffset = view.getUint32(eocdOffset + 16, true);
+    const entries = {};
+    for (let i = 0; i < cdCount; i++) {
+      if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+      const method = view.getUint16(cdOffset + 10, true);
+      const compSize = view.getUint32(cdOffset + 20, true);
+      const nameLen = view.getUint16(cdOffset + 28, true);
+      const extraLen = view.getUint16(cdOffset + 30, true);
+      const commentLen = view.getUint16(cdOffset + 32, true);
+      const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+      const fileName = dec.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+      entries[fileName] = { method, compSize, localHeaderOffset };
+    }
+    return {
+      list: () => Object.keys(entries),
+      async readText(name) {
+        const e = entries[name];
+        if (!e) return null;
+        const lh = e.localHeaderOffset;
+        const fnLen = view.getUint16(lh + 26, true);
+        const exLen = view.getUint16(lh + 28, true);
+        const dataStart = lh + 30 + fnLen + exLen;
+        const comp = bytes.subarray(dataStart, dataStart + e.compSize);
+        if (e.method === 0) return dec.decode(comp);
+        if (e.method === 8) return dec.decode(await inflateRaw(comp));
+        throw new Error('不支持的 ZIP 压缩方式: ' + e.method);
+      }
+    };
+  }
+
+  function colToIndex(ref) {
+    const m = /^([A-Z]+)/i.exec(ref || '');
+    if (!m) return -1;
+    let idx = 0;
+    for (const ch of m[1].toUpperCase()) idx = idx * 26 + (ch.charCodeAt(0) - 64);
+    return idx - 1;
+  }
+
+  async function parseXlsx(file) {
+    const buf = await file.arrayBuffer();
+    const z = await unzip(buf);
+    const parser = new DOMParser();
+    const shared = [];
+    const ssXml = await z.readText('xl/sharedStrings.xml');
+    if (ssXml) {
+      const doc = parser.parseFromString(ssXml, 'text/xml');
+      doc.querySelectorAll('si').forEach(si => {
+        let t = '';
+        si.querySelectorAll('t').forEach(tn => { t += tn.textContent || ''; });
+        shared.push(t);
+      });
+    }
+    const wbXml = await z.readText('xl/workbook.xml');
+    const relXml = await z.readText('xl/_rels/workbook.xml.rels');
+    const relMap = {};
+    if (relXml) {
+      const rDoc = parser.parseFromString(relXml, 'text/xml');
+      rDoc.querySelectorAll('Relationship').forEach(r => {
+        let target = r.getAttribute('Target') || '';
+        if (target.startsWith('/')) target = target.slice(1);
+        else if (!target.startsWith('xl/')) target = 'xl/' + target.replace(/^\.\//, '');
+        relMap[r.getAttribute('Id')] = target;
+      });
+    }
+    const sheets = [];
+    if (wbXml) {
+      const wDoc = parser.parseFromString(wbXml, 'text/xml');
+      const sNodes = wDoc.querySelectorAll('sheet');
+      for (const sn of sNodes) {
+        const sName = sn.getAttribute('name') || 'Sheet';
+        const rId = sn.getAttribute('r:id') || sn.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+        const target = relMap[rId];
+        if (!target) continue;
+        const xml = await z.readText(target);
+        if (!xml) continue;
+        const sDoc = parser.parseFromString(xml, 'text/xml');
+        const rows = [];
+        sDoc.querySelectorAll('sheetData > row').forEach(rNode => {
+          const rowArr = [];
+          rNode.querySelectorAll('c').forEach(cNode => {
+            const cIdx = colToIndex(cNode.getAttribute('r'));
+            const t = cNode.getAttribute('t');
+            let val = '';
+            if (t === 's') {
+              const v = cNode.querySelector('v');
+              if (v) val = shared[parseInt(v.textContent, 10)] ?? '';
+            } else if (t === 'inlineStr') {
+              cNode.querySelectorAll('t').forEach(tn => { val += tn.textContent || ''; });
+            } else {
+              const v = cNode.querySelector('v');
+              if (v) val = v.textContent || '';
+            }
+            if (cIdx >= 0) rowArr[cIdx] = String(val).trim();
+          });
+          if (rowArr.some(x => x && x.trim() !== '')) rows.push(rowArr);
+        });
+        sheets.push({ name: sName, rows });
+      }
+    }
+    return sheets;
+  }
+
+  function parseCsvText(text) {
+    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim() !== '');
+    if (!lines.length) return [];
+    const sep = lines[0].includes('\t') ? '\t' : ',';
+    return lines.map(line => line.split(sep).map(s => s.replace(/^"|"$/g, '').trim()));
+  }
+
+  async function readTableFile(file) {
+    if (file.name.toLowerCase().endsWith('.xlsx')) return await parseXlsx(file);
+    const txt = await file.text();
+    return [{ name: file.name, rows: parseCsvText(txt) }];
+  }
+
+  function findCol(headers, candidates) {
+    const norm = headers.map(h => String(h || '').toUpperCase().replace(/\s+/g, ''));
+    for (const c of candidates) {
+      const cu = c.toUpperCase().replace(/\s+/g, '');
+      const idx = norm.findIndex(h => h === cu || h.includes(cu));
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  }
+
+  function extractDevicesFromRows(rows, sourceName) {
+    if (!rows || rows.length < 2) return [];
+    const h = rows[0];
+    const iRoom = findCol(h, ['包间', '房间']);
+    const iDc = findCol(h, ['机房']);
+    const iRack = findCol(h, ['机柜编号', '机柜']);
+    const iU = findCol(h, ['实际U位', '机位', '规划U位']);
+    const iRole = findCol(h, ['角色', 'ROLE']);
+    const iCluster = findCol(h, ['集群', 'PODID', '分组编号']);
+    const iSn = findCol(h, ['SN']);
+    const iName = findCol(h, ['设备名称', '设备', 'ASW', 'DEVICE']);
+    const out = [];
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      const role = String((iRole >= 0 ? row[iRole] : '') || '').trim().toUpperCase();
+      const rack = String((iRack >= 0 ? row[iRack] : '') || '').trim();
+      const room = String((iRoom >= 0 ? row[iRoom] : '') || (iDc >= 0 ? row[iDc] : '') || '').trim();
+      const u = String((iU >= 0 ? row[iU] : '') || '').trim();
+      const sn = String((iSn >= 0 ? row[iSn] : '') || '').trim();
+      const cluster = String((iCluster >= 0 ? row[iCluster] : '') || '').trim();
+      if (!role && !rack && !sn) continue;
+      let devName = iName >= 0 ? String(row[iName] || '').trim() : '';
+      if (!devName) {
+        const proj = document.getElementById('projId').value.trim() || 'NO225-M169';
+        const suffix = sn ? sn.slice(-4) : (rack + '-' + (u || r));
+        devName = `${proj}-${role || 'DEV'}-${suffix}`;
+      }
+      out.push({ name: devName, room, rack, u, role: role || 'OTHER', cluster, sn, source: sourceName });
+    }
+    return out;
+  }
+
+  function isExcluded(name, role, list) {
+    const target = (name + ' ' + role).toUpperCase();
+    return list.some(k => {
+      const ku = String(k || '').trim().toUpperCase();
+      return ku && target.includes(ku);
+    });
+  }
+
+  function updateDeviceStats() {
+    const ds = state.devices;
+    const dsw = ds.filter(d => d.role.includes('DSW')).length;
+    const psw = ds.filter(d => d.role.includes('PSW')).length;
+    const asw = ds.filter(d => d.role.includes('ASW')).length;
+    const oawn = ds.filter(d => d.role.includes('OAWN') || d.role.includes('OAWS')).length;
+    const ats = ds.filter(d => d.role.includes('ATS') || d.role.includes('ACS')).length;
+    const other = ds.length - dsw - psw - asw - oawn - ats;
+    const excl = ds.filter(d => isExcluded(d.name, d.role, state.rules.excludeMgt) && isExcluded(d.name, d.role, state.rules.excludeCon)).length;
+    document.getElementById('statTotalDev').textContent = ds.length;
+    document.getElementById('statDsw').textContent = dsw;
+    document.getElementById('statPsw').textContent = psw;
+    document.getElementById('statAsw').textContent = asw + (other > 0 ? ` (+${other})` : '');
+    document.getElementById('statOawn').textContent = oawn;
+    document.getElementById('statAts').textContent = ats;
+    document.getElementById('statExcluded').textContent = excl;
+    document.getElementById('statLinks').textContent =
+      state.gen.dsw_psw.length + state.gen.psw_asw.length + state.gen.oob_copper.length;
+  }
+
+  // --- Rule UI ---
+  function renderRules() {
+    const renderList = (elId, key) => {
+      const el = document.getElementById(elId);
+      el.innerHTML = '';
+      state.rules[key].forEach((item, idx) => {
+        const span = document.createElement('span');
+        span.className = 'pill';
+        span.innerHTML = `<span>${escapeHtml(item)}</span><button type="button" title="移除">×</button>`;
+        span.querySelector('button').onclick = () => {
+          state.rules[key].splice(idx, 1);
+          saveRules();
+          renderRules();
+          updateDeviceStats();
+        };
+        el.appendChild(span);
+      });
+    };
+    renderList('listExMgt', 'excludeMgt');
+    renderList('listExCon', 'excludeCon');
+  }
+
+  function addKeywords(inputId, key) {
+    const inp = document.getElementById(inputId);
+    const items = inp.value.split(/[,，\n\s]+/).map(s => s.trim()).filter(Boolean);
+    items.forEach(it => {
+      if (!state.rules[key].includes(it)) state.rules[key].push(it);
+    });
+    inp.value = '';
+    saveRules();
+    renderRules();
+    updateDeviceStats();
+  }
+  document.getElementById('btnAddExMgt').onclick = () => addKeywords('inputExMgt', 'excludeMgt');
+  document.getElementById('btnAddExCon').onclick = () => addKeywords('inputExCon', 'excludeCon');
+
+  // --- Placement upload / demo ---
+  document.getElementById('placementFiles').addEventListener('change', async (ev) => {
+    const files = Array.from(ev.target.files || []);
+    if (!files.length) return;
+    const summary = [];
+    for (const f of files) {
+      try {
+        const sheets = await readTableFile(f);
+        let added = 0;
+        for (const s of sheets) {
+          const list = extractDevicesFromRows(s.rows, `${f.name}:${s.name}`);
+          state.devices.push(...list);
+          added += list.length;
+        }
+        summary.push(`${f.name} (+${added})`);
+      } catch (e) {
+        summary.push(`${f.name} 失败: ${e.message}`);
+      }
+    }
+    document.getElementById('placementSummary').textContent = '已导入：' + summary.join('，');
+    updateDeviceStats();
+  });
+
+  document.getElementById('btnParsePaste').onclick = () => {
+    const txt = document.getElementById('placementPaste').value;
+    const rows = parseCsvText(txt);
+    const list = extractDevicesFromRows(rows, '粘贴数据');
+    state.devices.push(...list);
+    document.getElementById('placementSummary').textContent = `已从粘贴文本解析新增 ${list.length} 条设备记录`;
+    updateDeviceStats();
+  };
+
+  document.getElementById('btnClearPlacement').onclick = () => {
+    state.devices = [];
+    state.gen = { dsw_psw: [], psw_asw: [], oob_copper: [] };
+    document.getElementById('placementSummary').textContent = '已清空。';
+    updateDeviceStats();
+    renderGenTable();
+  };
+
+  document.getElementById('btnLoadDemo').onclick = () => {
+    const proj = document.getElementById('projId').value.trim() || 'NO225-M169';
+    state.devices = [
+      { name: `${proj}-DSW-1-1`, room: 'H1-1.NO225', rack: 'AA01', u: '38', role: 'DSW', cluster: 'POD1', sn: 'DSW001', source: 'demo' },
+      { name: `${proj}-DSW-2-1`, room: 'H1-1.NO225', rack: 'AA02', u: '38', role: 'DSW', cluster: 'POD1', sn: 'DSW002', source: 'demo' },
+      { name: `${proj}-PSW-497123-1`, room: 'H3-1.NO225', rack: 'EO06', u: '19', role: 'PSW', cluster: 'POD1', sn: 'PSW101', source: 'demo' },
+      { name: `${proj}-PSW-497123-2`, room: 'H3-1.NO225', rack: 'EO07', u: '19', role: 'PSW', cluster: 'POD1', sn: 'PSW102', source: 'demo' },
+      { name: `${proj}-PSW-497123-3`, room: 'H3-1.NO225', rack: 'EO08', u: '19', role: 'PSW', cluster: 'POD1', sn: 'PSW103', source: 'demo' },
+      { name: `${proj}-PSW-497123-4`, room: 'H3-1.NO225', rack: 'EO09', u: '19', role: 'PSW', cluster: 'POD1', sn: 'PSW104', source: 'demo' },
+      { name: `${proj}-ASW-8-1-1`, room: 'H3-1.NO225', rack: 'EO10', u: '40', role: 'ASW', cluster: 'POD1', sn: 'ASW201', source: 'demo' },
+      { name: `${proj}-ASW-8-1-2`, room: 'H3-1.NO225', rack: 'EO11', u: '40', role: 'ASW', cluster: 'POD1', sn: 'ASW202', source: 'demo' },
+      { name: `NO225-M168-OAWN-12-1`, room: 'H3-1.NO225', rack: 'BM07', u: '7', role: 'OAWN', cluster: 'OOB', sn: 'OAWN01', source: 'demo' },
+      { name: `NO225-M168-ATS-14-1`, room: 'H3-1.NO225', rack: 'BM08', u: '7', role: 'ATS', cluster: 'OOB', sn: 'ATS01', source: 'demo' },
+      { name: `NO225-M168-OAWN-01-1`, room: 'H1-1.NO225', rack: 'AB01', u: '7', role: 'OAWN', cluster: 'OOB', sn: 'OAWN02', source: 'demo' },
+      { name: `NO225-M168-ATS-01-1`, room: 'H1-1.NO225', rack: 'AB02', u: '7', role: 'ATS', cluster: 'OOB', sn: 'ATS02', source: 'demo' },
+      { name: `ODF-H3-1-01`, room: 'H3-1.NO225', rack: 'EO01', u: '12', role: 'ODF', cluster: 'PASSIVE', sn: 'ODF01', source: 'demo' }
+    ];
+    document.getElementById('placementSummary').textContent = '已载入 NO225-M169 结构示例（含 DSW/PSW/ASW/OAWN/ATS/ODF）。';
+    updateDeviceStats();
+    generateTables();
+  };
+
+  // --- Generation engine ---
+  function generateTables() {
+    const proj = document.getElementById('projId').value.trim() || 'NO225-M169';
+    const topo = document.getElementById('topoTemplate').value;
+    let oawnStart = Math.max(1, Math.min(44, parseInt(document.getElementById('oawnStartPort').value, 10) || 1));
+    let atsStart = Math.max(1, Math.min(48, parseInt(document.getElementById('atsStartPort').value, 10) || 1));
+
+    const dsws = state.devices.filter(d => d.role.includes('DSW'));
+    const psws = state.devices.filter(d => d.role.includes('PSW'));
+    const asws = state.devices.filter(d => d.role.includes('ASW'));
+    const oawns = state.devices.filter(d => d.role.includes('OAWN'));
+    const atss = state.devices.filter(d => d.role.includes('ATS') || d.role.includes('ACS'));
+
+    const dsw_psw = [];
+    const psw_asw = [];
+    const oob_copper = [];
+
+    if (topo !== 'OOB_3.0L') {
+      const cableDswPsw = topo === 'RackMGT1.0S' ? '单模光缆 (1×200G)' : '单模光缆 (1×400G)';
+      const cablePswAsw = topo === 'RackMGT1.0S' ? '单模光缆 (1×40G)' : '单模光缆';
+      if (topo === 'RackMGT1.0S') {
+        // Full mesh DSW <-> PSW
+        dsws.forEach(d => psws.forEach(p => {
+          dsw_psw.push([d.name, d.room, d.rack, d.u, 1, p.name, p.room, p.rack, p.u, cableDswPsw, '全互联']);
+        }));
+      } else {
+        // Plane-matched DSW <-> PSW
+        dsws.forEach((d, di) => {
+          psws.forEach((p, pi) => {
+            if (dsws.length === 0 || psws.length === 0) return;
+            if (pi % Math.max(1, dsws.length) === di) {
+              dsw_psw.push([d.name, d.room, d.rack, d.u, 1, p.name, p.room, p.rack, p.u, cableDswPsw, `平面${di + 1}对应`]);
+            }
+          });
+        });
+        if (!dsw_psw.length && dsws.length && psws.length) {
+          dsws.forEach(d => psws.forEach(p => {
+            dsw_psw.push([d.name, d.room, d.rack, d.u, 1, p.name, p.room, p.rack, p.u, cableDswPsw, '基础对应']);
+          }));
+        }
+      }
+      psws.forEach(p => asws.forEach(a => {
+        psw_asw.push([p.name, p.room, p.rack, p.u, 1, a.name, a.room, a.rack, a.u, cablePswAsw, proj]);
+      }));
+    }
+
+    // OOB Copper allocation (strict same-room + OAWN max 44)
+    const oawnState = new Map(); // room -> { idx, port }
+    const atsState = new Map();
+
+    const nextOawnPort = (room) => {
+      const roomOawns = oawns.filter(o => o.room === room);
+      const pool = roomOawns.length ? roomOawns : [{ name: `${proj}-OAWN-${room || 'AUTO'}-1`, room, rack: '待定', u: '待定' }];
+      if (!oawnState.has(room)) oawnState.set(room, { idx: 0, port: oawnStart });
+      const st = oawnState.get(room);
+      if (st.port > 44) {
+        st.idx += 1;
+        st.port = 1;
+      }
+      const dev = pool[st.idx] || { name: `${pool[0].name}-EXP${st.idx + 1}`, room, rack: '待扩', u: '待扩' };
+      const port = `1/${st.port}`;
+      st.port += 1;
+      return { dev, port, autoExpanded: !roomOawns[st.idx] };
+    };
+
+    const nextAtsPort = (room) => {
+      const roomAts = atss.filter(o => o.room === room);
+      const pool = roomAts.length ? roomAts : [{ name: `${proj}-ATS-${room || 'AUTO'}-1`, room, rack: '待定', u: '待定' }];
+      if (!atsState.has(room)) atsState.set(room, { idx: 0, port: atsStart });
+      const st = atsState.get(room);
+      if (st.port > 48) {
+        st.idx += 1;
+        st.port = 1;
+      }
+      const dev = pool[st.idx] || { name: `${pool[0].name}-EXP${st.idx + 1}`, room, rack: '待扩', u: '待扩' };
+      const port = `1/${st.port}`;
+      st.port += 1;
+      return { dev, port };
+    };
+
+    state.devices.forEach(d => {
+      if (d.role.includes('OAWN') || d.role.includes('ATS') || d.role.includes('ACS')) return;
+      if (!isExcluded(d.name, d.role, state.rules.excludeCon)) {
+        const a = nextAtsPort(d.room);
+        oob_copper.push([
+          a.dev.name, a.dev.room, a.dev.rack, a.dev.u, a.port,
+          d.name, d.room, d.rack, d.u, 'console',
+          '黄色网线', '', 1, proj
+        ]);
+      }
+      if (!isExcluded(d.name, d.role, state.rules.excludeMgt)) {
+        const m = nextOawnPort(d.room);
+        oob_copper.push([
+          m.dev.name, m.dev.room, m.dev.rack, m.dev.u, m.port,
+          d.name, d.room, d.rack, d.u, 'MGT',
+          '红色网线', '', 1, proj
+        ]);
+      }
+    });
+
+    state.gen = { dsw_psw, psw_asw, oob_copper };
+    document.getElementById('cntDswPsw').textContent = dsw_psw.length;
+    document.getElementById('cntPswAsw').textContent = psw_asw.length;
+    document.getElementById('cntOob').textContent = oob_copper.length;
+    updateDeviceStats();
+    renderGenTable();
+  }
+
+  document.getElementById('btnGenerate').onclick = generateTables;
+  document.getElementById('filterGen').addEventListener('input', renderGenTable);
+
+  const HEADERS = {
+    dsw_psw: ['A端设备', '机房/包间', '机柜', '机位', '数量', 'B端设备', '机房/包间', '机柜', '机位', '线缆类型', '说明'],
+    psw_asw: ['A端设备', '机房/包间', '机柜', '机位', '数量', 'B端设备', '机房/包间', '机柜', '机位', '线缆类型', '说明'],
+    oob_copper: ['本端设备', '本端包间', '本端机柜', '本端U位', '端口', '对端设备', '对端包间', '对端机柜', '对端U位', '对端端口', '连接线缆', '米数', '数量', '归属项目']
+  };
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderGenTable() {
+    const tbl = document.getElementById('genTable');
+    const hdr = HEADERS[state.activeSheet];
+    const kw = (document.getElementById('filterGen').value || '').trim().toUpperCase();
+    const rows = state.gen[state.activeSheet].filter(r => !kw || r.join(' ').toUpperCase().includes(kw));
+    tbl.querySelector('thead').innerHTML = '<tr>' + hdr.map(h => `<th>${h}</th>`).join('') + '</tr>';
+    tbl.querySelector('tbody').innerHTML = rows.length
+      ? rows.slice(0, 500).map(r => '<tr>' + r.map(c => `<td>${escapeHtml(c)}</td>`).join('') + '</tr>').join('')
+      : `<tr><td colspan="${hdr.length}" style="text-align:center;color:#94a3b8;padding:18px;">暂无数据，请先导入上架表或点击「载入 NO225-M169 示例」</td></tr>`;
+  }
+
+  function downloadCsv(filename, headers, rows) {
+    const esc = v => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const content = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById('btnExportCur').onclick = () => {
+    const proj = document.getElementById('projId').value.trim() || 'survey';
+    downloadCsv(`${proj}_${state.activeSheet}.csv`, HEADERS[state.activeSheet], state.gen[state.activeSheet]);
+  };
+  document.getElementById('btnExportAll').onclick = () => {
+    const proj = document.getElementById('projId').value.trim() || 'survey';
+    const merged = [
+      ...state.gen.dsw_psw.map(r => ['DC-DSW-PSW', ...r]),
+      ...state.gen.psw_asw.map(r => ['DC-PSW-ASW', ...r]),
+      ...state.gen.oob_copper.map(r => ['带外铜', ...r])
+    ];
+    downloadCsv(`${proj}_全量工勘布线表.csv`, ['工作表', '列1', '列2', '列3', '列4', '列5', '列6', '列7', '列8', '列9', '列10', '列11', '列12', '列13', '列14'], merged);
+  };
+
+  // --- Port Table Parsing & Reconciliation ---
+  function splitCabinet(val) {
+    const s = String(val || '').trim();
+    if (!s) return { room: '', rack: '', u: '' };
+    const parts = s.split('_');
+    return { room: parts[0] || '', rack: parts[1] || '', u: parts[2] || '' };
+  }
+
+  function extractPortNumber(portStr) {
+    const m = /(\d+)\s*$/.exec(String(portStr || '').trim());
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function parsePortRows(sheets) {
+    const out = [];
+    sheets.forEach(s => {
+      if (s.rows.length < 2) return;
+      const h = s.rows[0];
+      const iCabA = findCol(h, ['EQUIPMENT CABINET']);
+      const iDevA = findCol(h, ['DEVICE']);
+      const iPortA = findCol(h, ['PORT']);
+      const iPortB = findCol(h, ['PEER PORT']);
+      const iDevB = findCol(h, ['PEER DEVICE']);
+      const iCabB = findCol(h, ['PEER EQUIPMENT CABINET']);
+      const iSpd = findCol(h, ['SPEED']);
+      if (iDevA < 0 && iDevB < 0) return;
+      for (let r = 1; r < s.rows.length; r++) {
+        const row = s.rows[r];
+        const devA = String((iDevA >= 0 ? row[iDevA] : '') || '').trim();
+        const devB = String((iDevB >= 0 ? row[iDevB] : '') || '').trim();
+        if (!devA && !devB) continue;
+        const posA = splitCabinet(iCabA >= 0 ? row[iCabA] : '');
+        const posB = splitCabinet(iCabB >= 0 ? row[iCabB] : '');
+        out.push({
+          sheet: s.name,
+          devA, posA, portA: String((iPortA >= 0 ? row[iPortA] : '') || '').trim(),
+          devB, posB, portB: String((iPortB >= 0 ? row[iPortB] : '') || '').trim(),
+          speed: String((iSpd >= 0 ? row[iSpd] : '') || '').trim()
+        });
+      }
+    });
+    return out;
+  }
+
+  function runReconcile() {
+    const preSet = new Map();
+    [...state.gen.dsw_psw, ...state.gen.psw_asw].forEach(r => {
+      const k1 = `${r[0]}||${r[5]}`.toUpperCase();
+      const k2 = `${r[5]}||${r[0]}`.toUpperCase();
+      preSet.set(k1, '业务光缆'); preSet.set(k2, '业务光缆');
+    });
+    state.gen.oob_copper.forEach(r => {
+      const k1 = `${r[0]}||${r[5]}`.toUpperCase();
+      const k2 = `${r[5]}||${r[0]}`.toUpperCase();
+      preSet.set(k1, r[10]); preSet.set(k2, r[10]);
+    });
+
+    const portPairs = new Set();
+    let matched = 0;
+    const diff = [];
+    const violations = [];
+
+    state.portRows.forEach(p => {
+      const key = `${p.devA}||${p.devB}`.toUpperCase();
+      const rKey = `${p.devB}||${p.devA}`.toUpperCase();
+      portPairs.add(key); portPairs.add(rKey);
+      const hit = preSet.has(key) || preSet.has(rKey);
+      if (hit) matched += 1;
+      diff.push([hit ? '已匹配' : '端口表新增', p.devA, p.portA, `${p.posA.room}/${p.posA.rack}/${p.posA.u}`, p.devB, p.portB, `${p.posB.room}/${p.posB.rack}/${p.posB.u}`]);
+
+      // Compliance checks
+      const isOawnA = p.devA.toUpperCase().includes('OAWN');
+      const isOawnB = p.devB.toUpperCase().includes('OAWN');
+      const isMgt = (p.portA + ' ' + p.portB).toUpperCase().includes('MGT') || isOawnA || isOawnB;
+      if (isOawnA) {
+        const pn = extractPortNumber(p.portA);
+        if (pn !== null && pn > 44) violations.push(['严重', 'OAWN MGT 超过 44 口（占用 45-48 预留口）', p.devA, p.portA, p.devB, p.portB]);
+      }
+      if (isOawnB) {
+        const pn = extractPortNumber(p.portB);
+        if (pn !== null && pn > 44) violations.push(['严重', 'OAWN MGT 超过 44 口（占用 45-48 预留口）', p.devA, p.portA, p.devB, p.portB]);
+      }
+      if (isMgt && p.posA.room && p.posB.room && p.posA.room !== p.posB.room) {
+        violations.push(['警告', 'MGT 跨包间上联', `${p.devA}(${p.posA.room})`, p.portA, `${p.devB}(${p.posB.room})`, p.portB]);
+      }
+      if (isMgt && (isExcluded(p.devB, '', state.rules.excludeMgt) && !isOawnB)) {
+        violations.push(['提示', '命中 MGT 排除名单仍存在连线', p.devA, p.portA, p.devB, p.portB]);
+      }
+    });
+
+    // Missing in port table
+    const seenMissing = new Set();
+    [...state.gen.dsw_psw, ...state.gen.psw_asw].forEach(r => {
+      const k = `${r[0]}||${r[5]}`.toUpperCase();
+      if (!portPairs.has(k) && !seenMissing.has(k)) {
+        seenMissing.add(k);
+        diff.push(['前期有/端口表缺', r[0], '', `${r[1]}/${r[2]}/${r[3]}`, r[5], '', `${r[6]}/${r[7]}/${r[8]}`]);
+      }
+    });
+    state.gen.oob_copper.forEach(r => {
+      const k = `${r[0]}||${r[5]}`.toUpperCase();
+      if (!portPairs.has(k) && !seenMissing.has(k)) {
+        seenMissing.add(k);
+        diff.push(['前期有/端口表缺', r[0], r[4], `${r[1]}/${r[2]}/${r[3]}`, r[5], r[9], `${r[6]}/${r[7]}/${r[8]}`]);
+      }
+    });
+
+    state.diffRows = diff;
+    state.violations = violations;
+    document.getElementById('pTotal').textContent = state.portRows.length;
+    document.getElementById('pMatched').textContent = matched;
+    document.getElementById('pMissing').textContent = seenMissing.size;
+    document.getElementById('pViolations').textContent = violations.length;
+    renderPortTable();
+  }
+
+  document.getElementById('portFile').addEventListener('change', async (ev) => {
+    const f = (ev.target.files || [])[0];
+    if (!f) return;
+    try {
+      const sheets = await readTableFile(f);
+      state.portRows = parsePortRows(sheets);
+      runReconcile();
+    } catch (e) {
+      alert('解析端口表失败：' + e.message);
+    }
+  });
+
+  document.getElementById('btnLoadPortDemo').onclick = () => {
+    state.portRows = [
+      { sheet: 'OAWS', devA: 'NO225-M168-OAWN-12-1', posA: { room: 'H3-1.NO225', rack: 'BM07', u: '7' }, portA: '1/5', devB: 'NO225-M169-PSW-497123-1', posB: { room: 'H3-1.NO225', rack: 'EO06', u: '19' }, portB: 'MGT', speed: '1G' },
+      { sheet: 'OAWS', devA: 'NO225-M168-OAWN-12-1', posA: { room: 'H3-1.NO225', rack: 'BM07', u: '7' }, portA: '1/46', devB: 'NO225-M169-PSW-497123-2', posB: { room: 'H3-1.NO225', rack: 'EO07', u: '19' }, portB: 'MGT', speed: '1G' },
+      { sheet: 'OAWS', devA: 'NO225-M168-OAWN-12-1', posA: { room: 'H3-1.NO225', rack: 'BM07', u: '7' }, portA: '1/7', devB: 'NO225-M169-DSW-1-1', posB: { room: 'H1-1.NO225', rack: 'AA01', u: '38' }, portB: 'MGT', speed: '1G' },
+      { sheet: 'PSW', devA: 'NO225-M169-PSW-497123-1', posA: { room: 'H3-1.NO225', rack: 'EO06', u: '19' }, portA: '1/1', devB: 'NO225-M169-ASW-8-1-1', posB: { room: 'H3-1.NO225', rack: 'EO10', u: '40' }, portB: '1/1', speed: '400G' }
+    ];
+    runReconcile();
+  };
+
+  document.getElementById('btnReconcile').onclick = runReconcile;
+  document.getElementById('filterPort').addEventListener('input', renderPortTable);
+
+  function renderPortTable() {
+    const tbl = document.getElementById('portTable');
+    const kw = (document.getElementById('filterPort').value || '').trim().toUpperCase();
+    let hdr = [], rows = [];
+    if (state.activePortTab === 'parsed') {
+      hdr = ['工作表', 'A端设备名称', 'A端位置(包间/机柜/U位)', 'A端端口', 'B端设备名称', 'B端位置(包间/机柜/U位)', 'B端端口', '速率'];
+      rows = state.portRows.map(p => [p.sheet, p.devA, `${p.posA.room}/${p.posA.rack}/${p.posA.u}`, p.portA, p.devB, `${p.posB.room}/${p.posB.rack}/${p.posB.u}`, p.portB, p.speed]);
+    } else if (state.activePortTab === 'diff') {
+      hdr = ['状态', 'A端设备', 'A端端口', 'A端位置', 'B端设备', 'B端端口', 'B端位置'];
+      rows = state.diffRows;
+    } else {
+      hdr = ['级别', '违规原因', 'A端设备', 'A端端口', 'B端设备', 'B端端口'];
+      rows = state.violations;
+    }
+    const filtered = rows.filter(r => !kw || r.join(' ').toUpperCase().includes(kw));
+    tbl.querySelector('thead').innerHTML = '<tr>' + hdr.map(h => `<th>${h}</th>`).join('') + '</tr>';
+    tbl.querySelector('tbody').innerHTML = filtered.length
+      ? filtered.slice(0, 500).map(r => '<tr>' + r.map((c, idx) => {
+          if (idx === 0 && state.activePortTab === 'violations') {
+            const cls = c === '严重' ? 'badge-err' : (c === '警告' ? 'badge-warn' : 'badge-info');
+            return `<td><span class="badge ${cls}">${escapeHtml(c)}</span></td>`;
+          }
+          if (idx === 0 && state.activePortTab === 'diff') {
+            const cls = c === '已匹配' ? 'badge-ok' : (c === '端口表新增' ? 'badge-info' : 'badge-warn');
+            return `<td><span class="badge ${cls}">${escapeHtml(c)}</span></td>`;
+          }
+          return `<td>${escapeHtml(c)}</td>`;
+        }).join('') + '</tr>').join('')
+      : `<tr><td colspan="${hdr.length}" style="text-align:center;color:#94a3b8;padding:18px;">暂无数据</td></tr>`;
+  }
+
+  document.getElementById('btnExportPort').onclick = () => {
+    const proj = document.getElementById('projId').value.trim() || 'survey';
+    downloadCsv(`${proj}_端口表对账.csv`, ['状态', 'A端设备', 'A端端口', 'A端位置', 'B端设备', 'B端端口', 'B端位置'], state.diffRows);
+  };
+
+  renderRules();
+  renderGenTable();
+  renderPortTable();
+  updateDeviceStats();
+})();
+</script>
+</body>
+</html>
